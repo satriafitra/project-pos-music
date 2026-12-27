@@ -41,6 +41,30 @@ function readOld(name) {
   }
 }
 
+/* Every tab keeps the shop in memory, so a save in one tab tells the others to read it again. */
+const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel('senar') : null
+let writes = 0
+let latest = 0
+export function onOtherTab(reload) {
+  let busy = false
+  let again = false
+  const pull = async () => {
+    if (busy) return (again = true)
+    busy = true
+    do {
+      again = false
+      const before = writes
+      await reload()
+      // A save made here while reading is newer than what was read.
+      if (writes !== before) again = true
+    } while (again)
+    busy = false
+  }
+  channel?.addEventListener('message', pull)
+  // The browser may freeze a hidden tab and drop its messages.
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && pull())
+}
+
 export const shopStorage = {
   async getItem(name) {
     try {
@@ -61,8 +85,11 @@ export const shopStorage = {
   },
   // Never throws: a failed save must not stop a sale halfway. The warning bar tells the cashier instead.
   async setItem(name, value) {
+    const mine = ++writes
     try {
       await run('readwrite', (s) => s.put(value, name))
+      latest = Math.max(latest, mine)
+      if (latest === writes) channel?.postMessage('saved')
       report(false)
     } catch (error) {
       console.error('Data toko tidak tersimpan', error)

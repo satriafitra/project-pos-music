@@ -121,7 +121,7 @@ export default function Sales() {
                 <button
                   type="button"
                   onClick={() => setParams({ nota: s.no })}
-                  className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-0.5 px-1 py-3 text-left hover:bg-sunken md:grid-cols-[170px_minmax(0,1fr)_170px_120px_130px]"
+                  className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-0.5 px-1 py-3 text-left hover:bg-sunken md:grid-cols-[170px_minmax(0,1fr)_170px_150px_130px]"
                 >
                   <span className="order-3 text-sm text-soft md:order-none md:text-base">{friendlyDate(s.at)}</span>
                   <span className="order-1 min-w-0 md:order-none">
@@ -133,7 +133,10 @@ export default function Sales() {
                   </span>
                   <span className="hidden truncate md:block">{s.payments.length ? [...new Set(s.payments.map((p) => methodLabel(p.method)))].join(', ') : 'Tukar tambah'}</span>
                   <span className="order-4 justify-self-end md:order-none md:justify-self-start">
-                    <SaleTag sale={s} />
+                    <span className="flex flex-wrap justify-end gap-1 md:justify-start">
+                      <SaleTag sale={s} />
+                      {s.channel === 'online' && <Tag>Online</Tag>}
+                    </span>
                   </span>
                   <span className="order-2 text-right font-semibold md:order-none">{rupiah(s.total)}</span>
                 </button>

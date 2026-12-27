@@ -4,6 +4,7 @@ import { Button, Dialog, Field, MoneyInput } from '../../components/ui'
 import Money from '../../components/Money'
 import { gapText, rupiah } from '../../lib/format'
 import { cartTotals, shiftCash } from '../../lib/pricing'
+import { useAccount } from '../../store/useAccount'
 import { useShop } from '../../store/useShop'
 import { useUi } from '../../store/useUi'
 
@@ -48,7 +49,7 @@ function OpenTicketDialog({ onClose }) {
   )
 }
 
-function CountDialog({ cashier, expected, onClose, onDone }) {
+function CountDialog({ cashier, staysIn, expected, onClose, onDone }) {
   const [counts, setCounts] = useState({})
   const [coins, setCoins] = useState(0)
   const [note, setNote] = useState('')
@@ -66,16 +67,16 @@ function CountDialog({ cashier, expected, onClose, onDone }) {
   }
   return (
     <Dialog
-      title={`Keluar, ${cashier}?`}
+      title={staysIn ? `Tutup shift ${cashier}?` : `Keluar, ${cashier}?`}
       width={620}
       onClose={onClose}
       footer={
         <Button variant="pay" className="min-h-14! w-full text-lg" onClick={submit}>
-          Tutup shift dan keluar
+          {staysIn ? 'Tutup shift' : 'Tutup shift dan keluar'}
         </Button>
       }
     >
-      <p className="mb-5 text-soft">Hitung uang di laci dulu. Setelah keluar, kasir berikutnya mulai dari layar pembuka.</p>
+      <p className="mb-5 text-soft">Hitung uang di laci dulu. Hasilnya tersimpan di riwayat shift.</p>
       <div className="grid gap-8 sm:grid-cols-[1fr_220px]">
         <div>
           <div className="grid grid-cols-[1fr_96px_1fr] items-center gap-x-3 gap-y-2">
@@ -116,9 +117,15 @@ function CountDialog({ cashier, expected, onClose, onDone }) {
 
 /* The only way out of a shift, shared by the menu and the Shift page so both apply the same checks. */
 export default function ExitDialog({ onClose }) {
-  const { shift, sales, cart, closeShift } = useShop()
+  const { shift, sales, cart, closeShift, signOut } = useShop()
+  const staysIn = useAccount()?.role === 'admin'
   if (!shift) return null
   if (cart.lines.length > 0) return <OpenTicketDialog onClose={onClose} />
-  // Closing the shift is enough to leave: Shell sends anyone without a shift back to the opening screen.
-  return <CountDialog cashier={shift.cashier} expected={shiftCash(shift, sales).expected} onClose={onClose} onDone={closeShift} />
+  // A cashier leaves the app together with the shift. The owner closes a shift and keeps watching.
+  const done = (counted, note) => {
+    closeShift(counted, note)
+    if (staysIn) onClose()
+    else signOut()
+  }
+  return <CountDialog cashier={shift.cashier} staysIn={staysIn} expected={shiftCash(shift, sales).expected} onClose={onClose} onDone={done} />
 }

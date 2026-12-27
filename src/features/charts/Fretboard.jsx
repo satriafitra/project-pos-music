@@ -67,8 +67,8 @@ export default function Fretboard({ cells }) {
                       >
                         <motion.span
                           initial={{ scale: 0 }}
-                          animate={{ scale: 1 }}
-                          transition={{ delay: 0.1 + i * 0.045, type: 'spring', stiffness: 380, damping: 22 }}
+                          animate={{ scale: focus === key ? 1.3 : 1 }}
+                          transition={{ delay: focus === null ? 0.1 + i * 0.045 : 0, type: 'spring', stiffness: 380, damping: 22 }}
                           className={clsx('rounded-full bg-amber ring-2 ring-[#5a2f1c]', focus === key && 'outline-2 outline-offset-2 outline-cream')}
                           style={{ width: size, height: size }}
                         />

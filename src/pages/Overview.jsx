@@ -5,6 +5,7 @@ import { Button, Empty, PageHead, Segmented, Tag } from '../components/ui'
 import Money from '../components/Money'
 import Photo from '../components/Photo'
 import DayBars from '../features/charts/DayBars'
+import Monitor from '../features/monitor/Monitor'
 import Fretboard, { FretboardTable } from '../features/charts/Fretboard'
 import { categoryLabel } from '../data/categories'
 import { formatDate, number, rupiah } from '../lib/format'
@@ -18,10 +19,13 @@ const RANGES = [
 ]
 
 function useTodo() {
-  const { products, jobs, sales } = useShop()
+  const { products, jobs, sales, orders } = useShop()
   return useMemo(() => {
     const today = startOfDay(new Date())
     return [
+      ...orders
+        .filter((o) => o.status === 'baru')
+        .map((o) => ({ id: o.id, to: `/pesanan?no=${o.no}`, what: o.no, why: `Pesanan ${o.address.name} belum dicek` })),
       ...jobs
         .filter((j) => !['siap', 'selesai'].includes(j.stage) && new Date(j.due) < today)
         .map((j) => ({ id: j.id, to: '/servis', what: j.instrument, why: `Servis lewat janji ${formatDate(j.due, 'd MMM')}` })),
@@ -34,7 +38,7 @@ function useTodo() {
         .filter((s) => s.status === 'dp')
         .map((s) => ({ id: s.id, to: `/transaksi?nota=${s.no}`, what: s.customerName, why: `Sisa DP ${rupiah(outstandingOf(s))}` })),
     ]
-  }, [products, jobs, sales])
+  }, [products, jobs, sales, orders])
 }
 
 export default function Overview() {
@@ -61,9 +65,11 @@ export default function Overview() {
 
   return (
     <div className="mx-auto max-w-[1500px] px-4 py-6 sm:py-8 xl:px-6">
-      <PageHead title="Ringkasan" note={formatDate(new Date(), 'EEEE, d MMMM yyyy')}>
+      <PageHead title="Dashboard" note={formatDate(new Date(), 'EEEE, d MMMM yyyy')}>
         {isSample && <Tag>Memakai data contoh</Tag>}
       </PageHead>
+
+      <Monitor />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <section aria-labelledby="omzet" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">

@@ -1,4 +1,4 @@
-import { addDays, setHours, setMinutes, startOfDay, subDays } from 'date-fns'
+import { addDays, format, setHours, setMinutes, startOfDay, subDays, subMinutes } from 'date-fns'
 
 /* Sample data for trying the app. Prices, stock, people, and sales are invented; only the photos and model names are real. */
 
@@ -165,9 +165,72 @@ function buildJobs() {
   ]
 }
 
+/* Online orders at every stage, so the queue, the tracking page, and the dashboard have something to show. */
+export function buildOnline() {
+  const now = new Date()
+  const ago = (hours) => subMinutes(now, hours * 60)
+  const fees = { reguler: ['Reguler', '2 sampai 4 hari', 45_000], kilat: ['Kilat', '1 hari', 95_000] }
+  const buyers = {
+    me: ['u-pengguna', null, 'Pembeli Contoh', '0800-0000-0007'],
+    ayu: [null, 'c1', 'Contoh Ayu', '0800-0000-0001'],
+    bagas: [null, 'c2', 'Contoh Bagas', '0800-0000-0002'],
+    citra: [null, 'c3', 'Contoh Citra', '0800-0000-0003'],
+    eka: [null, 'c6', 'Contoh Eka', '0800-0000-0006'],
+  }
+  // Hours since each stage, in stage order. The last number belongs to the current status.
+  const rows = [
+    ['ayu', 'baru', [0.4], 'transfer', 'reguler', [['p50', 1], ['p65', 1]], { claimed: true }],
+    ['bagas', 'baru', [1.6], 'cod', 'kilat', [['p62', 1]]],
+    ['eka', 'dikemas', [7, 3], 'transfer', 'reguler', [['p24', 1], ['p64', 1]]],
+    ['me', 'dikirim', [52, 49, 27], 'qris', 'reguler', [['p23', 1], ['p61', 2]], { resi: 'CONTOH-0021' }],
+    ['citra', 'dikirim', [30, 28, 5], 'cod', 'kilat', [['p51', 1]], { resi: 'CONTOH-0024' }],
+    ['me', 'diterima', [190, 188, 165, 100], 'transfer', 'reguler', [['p22', 1]], { resi: 'CONTOH-0009' }],
+    ['ayu', 'dibatalkan', [75, 71], 'transfer', 'reguler', [['p54', 1]], { cancel: { by: 'pembeli', reason: 'Salah pilih barang' } }],
+  ]
+  const order = ['baru', 'dikemas', 'dikirim', 'diterima']
+  const sales = []
+  const orders = rows.map(([who, status, hours, payment, ship, items, extra = {}], i) => {
+    const [accountId, customerId, name, phone] = buyers[who]
+    const at = ago(hours[0])
+    const lines = items.map(([id, qty], n) => {
+      const p = SAMPLE_PRODUCTS.find((x) => x.id === id)
+      return { key: `o${i}-${n}`, productId: id, category: p.category, name: p.name, sku: p.sku, photo: p.photo, price: p.price, cost: p.cost, serial: p.serials ? `CTH-ON-${i}${n}` : null, qty, disc: { type: 'rp', value: 0 } }
+    })
+    const goods = lines.reduce((t, l) => t + l.price * l.qty, 0)
+    const [label, eta, fee] = fees[ship]
+    const steps = status === 'dibatalkan' ? ['baru', 'dibatalkan'] : order.slice(0, hours.length)
+    const history = steps.map((s, n) => ({ status: s, at: ago(hours[n]).toISOString(), by: s === 'baru' || s === 'dibatalkan' || s === 'diterima' ? name : 'Kasir contoh' }))
+    const o = {
+      id: `o${i}`,
+      no: `ON-${format(at, 'yyMMdd')}-04${i + 1}`,
+      at: at.toISOString(),
+      accountId, customerId,
+      address: { name, phone, street: 'Jalan Contoh No. 7', city: 'Kota Contoh' },
+      note: '', lines, payment, claimed: false, status, history, resi: '', cancel: null, saleNo: null,
+      shipping: { id: ship, label, eta, fee },
+      subtotal: goods, goods, tax: Math.round((goods * 11) / 111), ppn: 11, taxIncluded: true, total: goods + fee,
+      ...extra,
+    }
+    if (o.cancel) o.cancel.at = history[1].at
+    const paid = history.find((h) => h.status === (payment === 'cod' ? 'diterima' : 'dikemas'))
+    if (paid) {
+      o.saleNo = `SN-${format(new Date(paid.at), 'yyMMdd')}-04${i + 1}`
+      sales.push({
+        id: `so${i}`, no: o.saleNo, at: paid.at, channel: 'online', orderNo: o.no, cashier: 'Kasir contoh', shiftId: null, customerId, customerName: name,
+        lines, note: '', gross: goods, subtotal: goods, discount: 0, tax: o.tax, ppn: 11, taxIncluded: true, total: goods, shipping: fee, tradeIn: null, due: o.total,
+        payments: [{ method: payment, amount: o.total, tendered: o.total, at: paid.at, shiftId: null }], change: 0, status: 'lunas', returns: [],
+      })
+    }
+    return o
+  })
+  return { orders, sales }
+}
+
 export function buildSample() {
   const customers = SAMPLE_CUSTOMERS.map(([id, name, phone, note], i) => ({
     id, name, phone, note, since: subDays(new Date(), 40 + i * 12).toISOString(),
   }))
-  return { products: SAMPLE_PRODUCTS, customers, sales: buildSales(customers), jobs: buildJobs(), isSample: true }
+  const online = buildOnline()
+  const sales = [...online.sales, ...buildSales(customers)].sort((a, b) => (a.at < b.at ? 1 : -1))
+  return { products: SAMPLE_PRODUCTS, customers, sales, orders: online.orders, jobs: buildJobs(), isSample: true }
 }

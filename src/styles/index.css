@@ -140,8 +140,33 @@
     radial-gradient(circle, #fff4e0 3.5%, transparent 4%),
     radial-gradient(circle at 50% 50%, transparent 33%, #2a1a11 33.5% 35%, transparent 35.5%),
     radial-gradient(circle, #c4501b 20%, #eb9c35 20.5% 33%, transparent 33.5%),
-    conic-gradient(from 15deg, rgb(255 244 224 / 0.22), transparent 14% 44%, rgb(255 244 224 / 0.22) 54%, transparent 68%),
+    conic-gradient(from 15deg, transparent, rgb(255 244 224 / 0.22) 8%, transparent 18% 44%, rgb(255 244 224 / 0.22) 54%, transparent 68%),
     repeating-radial-gradient(circle, #20140d 0 2px, #35241a 2.5px 4px);
+}
+/* A key you can feel: it stands on its own edge, lifts on hover, and goes all the way down when pressed. */
+@utility press {
+  --rise: 6px;
+  box-shadow: 0 var(--rise) 0 var(--deep, #2a1a11);
+  transition: translate 140ms ease-out, box-shadow 140ms ease-out, background-color 200ms;
+  &:hover {
+    translate: 0 -2px;
+    box-shadow: 0 calc(var(--rise) + 2px) 0 var(--deep, #2a1a11);
+  }
+  &:active {
+    translate: 0 var(--rise);
+    box-shadow: 0 0 0 var(--deep, #2a1a11);
+  }
+}
+/* A link underline that turns into the three stripes from left to right. */
+@utility groove {
+  padding-bottom: 5px;
+  background:
+    linear-gradient(#eb9c35 34%, #c4501b 34% 67%, var(--groove-end, #8a2b13) 67%) 0 100% / 0 6px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 calc(100% - 2px) / 100% 2px no-repeat;
+  transition: background-size 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  &:hover, &:focus-visible, .group:hover &, .group:focus-visible & {
+    background-size: 100% 6px, 0 2px;
+  }
 }
 @utility slim {
   font-stretch: 80%;
@@ -175,6 +200,14 @@
   --fiesta: #c4501b;
   --fiesta-deep: #8a2b13;
   --on-fiesta: #ffffff;
+}
+
+/* Sections that stay dark in both themes. */
+.on-coal {
+  --ink: #fff4e0;
+  --ink-soft: #dcc9b2;
+  --edge: #b3977a;
+  --pine: #eb9c35;
 }
 
 /* The opening form is a hang tag tied to the guitar neck: cut corners, a punched hole, one swing on arrival. */

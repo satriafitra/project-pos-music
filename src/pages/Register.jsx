@@ -15,6 +15,7 @@ import SerialPicker from '../features/register/SerialPicker'
 import { CATEGORIES } from '../data/categories'
 import { rupiah } from '../lib/format'
 import { cartTotals } from '../lib/pricing'
+import { useCan } from '../store/useAccount'
 import { useShop } from '../store/useShop'
 import { useUi } from '../store/useUi'
 
@@ -115,6 +116,7 @@ export default function Register() {
   const addProductToCart = useShop((s) => s.addProductToCart)
   const checkout = useShop((s) => s.checkout)
   const { ringString, ringAll, fly, toast } = useUi()
+  const canAdd = useCan('produk.ubah')
 
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('semua')
@@ -194,8 +196,9 @@ export default function Register() {
   }
 
   const finish = (payments, change) => {
-    const sale = checkout(payments, change)
+    const { sale, error } = checkout(payments, change)
     setPaying(false)
+    if (error) return toast(error)
     setTicketOpen(false)
     setDone(sale)
     ringAll()
@@ -229,10 +232,12 @@ export default function Register() {
 
         <div className="px-4 pt-5 xl:px-6">
           {products.length === 0 ? (
-            <Empty title="Belum ada barang untuk dijual" body="Tambahkan produk pertama, atau muat data contoh dari Pengaturan untuk mencoba alurnya.">
-              <Link to="/produk" className="inline-flex min-h-11 items-center rounded-ctl bg-pine px-4 font-semibold text-on-pine">
-                Tambah produk
-              </Link>
+            <Empty title="Belum ada barang untuk dijual" body={canAdd ? 'Tambahkan produk pertama, atau muat data contoh dari Pengaturan untuk mencoba alurnya.' : 'Minta penjual menambahkan produk pertama dari akunnya.'}>
+              {canAdd && (
+                <Link to="/produk" className="inline-flex min-h-11 items-center rounded-ctl bg-pine px-4 font-semibold text-on-pine">
+                  Tambah produk
+                </Link>
+              )}
             </Empty>
           ) : found.length === 0 ? (
             <Empty title="Tidak ada yang cocok" body={query ? `"${query}" tidak ditemukan di nama, SKU, maupun nomor seri.` : 'Kategori ini belum punya barang berharga jual.'}>

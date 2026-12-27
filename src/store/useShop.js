@@ -1,9 +1,14 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { format } from 'date-fns'
-import { shopStorage } from '../lib/storage'
-import { buildSample } from '../data/sample'
+import { onOtherTab, shopStorage } from '../lib/storage'
+import { buildOnline, buildSample } from '../data/sample'
+import { buildAccounts } from '../data/accounts'
+import { can } from '../lib/access'
+import { hashPassword, passwordFits } from '../lib/hash'
+import { buyerCanCancel, freeStock, freeUnits, orderTotals, qrisAllowed, staffCanCancel, statusLabel } from '../lib/orders'
 import { cartTotals, refundedOf, refundValue, shiftCash } from '../lib/pricing'
+import { useSession } from './session'
 
 // getRandomValues also works on plain http over the shop network, where randomUUID does not exist.
 const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('')
@@ -20,7 +25,14 @@ export const DEFAULT_SETTINGS = {
   priceIncludesTax: true,
   sound: true,
   theme: 'light',
+  bankInfo: '',
+  shipping: [
+    { id: 'reguler', label: 'Reguler', eta: '2 sampai 4 hari', fee: 45_000 },
+    { id: 'kilat', label: 'Kilat', eta: '1 hari', fee: 95_000 },
+  ],
 }
+// Anyone signed in may change these; everything else in settings belongs to the shop.
+const PERSONAL = ['sound', 'theme', 'sidebar']
 
 export const JOB_STAGES = [
   { id: 'diterima', label: 'Diterima' },
@@ -49,6 +61,68 @@ const moveStock = (products, lines, sign) =>
     return { ...p, stock: p.stock + sign * mine.reduce((s, l) => s + l.qty, 0) }
   })
 
+const LOG_LIMIT = 300
+const me = (s) => s.accounts.find((a) => a.id === useSession.getState().accountId && a.active)
+const isStaff = (account) => can(account, 'pesanan')
+
+// Pages already hide what a role cannot use. This stops a call that gets past them.
+function need(s, permission) {
+  const account = me(s)
+  if (!can(account, permission)) throw new Error('Akun ini tidak punya hak untuk tindakan tersebut.')
+  return account
+}
+
+/* One line for the activity feed. `to` is the page that shows the subject. */
+const logged = (s, kind, text, to, actor = me(s)) =>
+  [{ id: uid(), at: now(), kind, text, to, who: actor?.name ?? 'Tamu', role: actor?.role ?? null }, ...s.log].slice(0, LOG_LIMIT)
+
+const stepTo = (order, status, by, extra) => ({ ...order, ...extra, status, history: [...order.history, { status, at: now(), by }] })
+const swap = (list, next) => list.map((x) => (x.id === next.id ? next : x))
+
+/* An online order enters the books as an ordinary sale. Its delivery fee stays apart from what the goods earned. */
+function saleFromOrder(s, order, actor) {
+  const at = now()
+  const shiftId = isStaff(actor) ? (s.shift?.id ?? null) : null
+  return {
+    id: uid(),
+    no: nextNo(s.sales, 'SN'),
+    at,
+    channel: 'online',
+    orderNo: order.no,
+    cashier: isStaff(actor) ? actor.name : 'Toko online',
+    shiftId,
+    customerId: order.customerId,
+    customerName: order.address.name,
+    lines: order.lines,
+    note: order.note,
+    subtotal: order.subtotal,
+    gross: order.subtotal,
+    discount: 0,
+    tax: order.tax,
+    ppn: order.ppn,
+    taxIncluded: order.taxIncluded,
+    total: order.goods,
+    shipping: order.shipping.fee,
+    tradeIn: null,
+    due: order.total,
+    payments: [{ method: order.payment, amount: order.total, tendered: order.total, at, shiftId }],
+    change: 0,
+    status: 'lunas',
+    returns: [],
+  }
+}
+
+/* Data saved before accounts and online orders existed. */
+function upgrade(data) {
+  const online = data.orders ? {} : data.isSample ? buildOnline() : { orders: [], sales: [] }
+  return {
+    ...data,
+    ...(data.orders ? {} : { orders: online.orders, sales: [...online.sales, ...data.sales].sort((a, b) => (a.at < b.at ? 1 : -1)) }),
+    log: data.log ?? [],
+    settings: { ...DEFAULT_SETTINGS, ...data.settings },
+  }
+}
+
 let markLoaded
 /* Resolves once saved data has been read. Rendering earlier could save sample data over the real shop. */
 export const shopLoaded = new Promise((resolve) => {
@@ -59,20 +133,195 @@ export const useShop = create(
   persist(
     (set, get) => ({
       ...buildSample(),
+      accounts: buildAccounts(),
+      baskets: {},
+      log: [],
       settings: DEFAULT_SETTINGS,
       shift: null,
       shifts: [],
       cart: emptyCart(),
       held: [],
 
-      updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+      updateSettings: (patch) => {
+        if (!Object.keys(patch).every((k) => PERSONAL.includes(k))) need(get(), 'atur')
+        set((s) => ({ settings: { ...s.settings, ...patch } }))
+      },
+
+      signIn: (username, password) => {
+        const s = get()
+        const name = username.trim().toLowerCase()
+        const account = s.accounts.find((a) => a.username === name)
+        if (!account || !passwordFits(account, password)) return { error: 'Username atau password tidak cocok.' }
+        if (!account.active) return { error: 'Akun ini dinonaktifkan. Hubungi penjual.' }
+        useSession.getState().setAccount(account.id)
+        set({ log: logged(s, 'akun', 'masuk', '/akun', account) })
+        return { account }
+      },
+      signOut: () => {
+        const s = get()
+        if (me(s)) set({ log: logged(s, 'akun', 'keluar', '/akun') })
+        useSession.getState().setAccount(null)
+      },
+      signUp: ({ name, username, password, phone }) => {
+        const s = get()
+        const login = username.trim().toLowerCase()
+        if (s.accounts.some((a) => a.username === login)) return { error: 'Username ini sudah dipakai.' }
+        const salt = uid()
+        // A visitor can only ever create a buyer. Other roles come from the Akun page.
+        const account = { id: uid(), username: login, name: name.trim(), role: 'pengguna', phone, address: null, active: true, salt, hash: hashPassword(password, salt), createdAt: now() }
+        set({ accounts: [...s.accounts, account], log: logged(s, 'akun', 'mendaftar sebagai pembeli', '/akun', account) })
+        useSession.getState().setAccount(account.id)
+        return { account }
+      },
+      saveAccount: ({ password, ...input }) => {
+        const s = get()
+        const actor = need(s, 'akun')
+        const login = input.username.trim().toLowerCase()
+        if (s.accounts.some((a) => a.username === login && a.id !== input.id)) return { error: 'Username ini sudah dipakai.' }
+        const old = s.accounts.find((a) => a.id === input.id)
+        if (old?.id === actor.id && (input.role !== 'admin' || !input.active)) return { error: 'Akun yang sedang dipakai harus tetap penjual dan aktif.' }
+        const next = { phone: '', address: null, createdAt: now(), ...old, ...input, username: login, id: old?.id ?? uid() }
+        if (password) {
+          next.salt = uid()
+          next.hash = hashPassword(password, next.salt)
+        }
+        set({
+          accounts: old ? swap(s.accounts, next) : [...s.accounts, next],
+          log: logged(s, 'akun', `${old ? 'mengubah' : 'membuat'} akun ${next.username}`, '/akun'),
+        })
+        return { account: next }
+      },
+      saveProfile: ({ oldPassword, password, name, phone, address }) => {
+        const s = get()
+        const mine = me(s)
+        if (!mine) return { error: 'Sesi sudah berakhir.' }
+        const next = { ...mine, name: name ?? mine.name, phone: phone ?? mine.phone, address: address ?? mine.address }
+        if (password) {
+          if (!passwordFits(mine, oldPassword)) return { error: 'Password lama tidak cocok.' }
+          next.salt = uid()
+          next.hash = hashPassword(password, next.salt)
+        }
+        set({ accounts: swap(s.accounts, next) })
+        return { account: next }
+      },
+
+      setBasket: (productId, qty) =>
+        set((s) => {
+          const { id } = need(s, 'belanja')
+          const mine = s.baskets[id] ?? []
+          const next = qty < 1 ? mine.filter((i) => i.productId !== productId) : mine.some((i) => i.productId === productId) ? mine.map((i) => (i.productId === productId ? { ...i, qty } : i)) : [...mine, { productId, qty }]
+          return { baskets: { ...s.baskets, [id]: next } }
+        }),
+      placeOrder: (items, { address, shippingId, payment, note }) => {
+        const s = get()
+        const account = need(s, 'belanja')
+        const lines = []
+        for (const { productId, qty } of items) {
+          const p = s.products.find((x) => x.id === productId)
+          const free = p?.price ? freeStock(s, p) : 0
+          if (free < qty) return { error: `${p?.name ?? 'Barang'} ${free ? `tinggal ${free}` : 'sudah habis'}. Sesuaikan keranjang dulu.` }
+          const line = { productId, category: p.category, name: p.name, sku: p.sku, photo: p.photo, price: p.price, cost: p.cost, disc: { type: 'rp', value: 0 } }
+          if (p.serials) for (const serial of freeUnits(s, p).slice(0, qty)) lines.push({ ...line, key: uid(), serial, qty: 1 })
+          else lines.push({ ...line, key: uid(), serial: null, qty })
+        }
+        const shipping = s.settings.shipping.find((x) => x.id === shippingId)
+        const t = orderTotals(lines, s.settings, shipping.fee)
+        if (payment === 'qris' && !qrisAllowed(t.total)) return { error: 'Total melewati batas QRIS. Pilih cara bayar lain.' }
+        const known = s.customers.find((c) => c.accountId === account.id)
+        const customer = known ?? { id: uid(), accountId: account.id, name: address.name, phone: address.phone, note: 'Pembeli online', since: now() }
+        const order = {
+          id: uid(),
+          no: nextNo(s.orders, 'ON'),
+          at: now(),
+          accountId: account.id,
+          customerId: customer.id,
+          address,
+          note,
+          lines,
+          shipping,
+          payment,
+          claimed: false,
+          subtotal: t.subtotal,
+          goods: t.goods,
+          tax: t.tax,
+          ppn: s.settings.ppn,
+          taxIncluded: s.settings.priceIncludesTax,
+          total: t.total,
+          status: 'baru',
+          history: [{ status: 'baru', at: now(), by: account.name }],
+          resi: '',
+          cancel: null,
+          saleNo: null,
+        }
+        const bought = new Set(items.map((i) => i.productId))
+        set({
+          orders: [order, ...s.orders],
+          products: moveStock(s.products, lines, -1),
+          customers: known ? s.customers : [customer, ...s.customers],
+          baskets: { ...s.baskets, [account.id]: (s.baskets[account.id] ?? []).filter((i) => !bought.has(i.productId)) },
+          accounts: swap(s.accounts, { ...account, phone: account.phone || address.phone, address: { street: address.street, city: address.city } }),
+          log: logged(s, 'pesanan', `membuat pesanan ${order.no}`, `/pesanan?no=${order.no}`),
+        })
+        return { order }
+      },
+      claimPaid: (id) =>
+        set((s) => {
+          const order = s.orders.find((o) => o.id === id)
+          if (order.accountId !== me(s)?.id || order.status !== 'baru') return s
+          return { orders: swap(s.orders, { ...order, claimed: true }), log: logged(s, 'pesanan', `mengabarkan sudah membayar ${order.no}`, `/pesanan?no=${order.no}`) }
+        }),
+      /* Moves an order one stage on. Paid orders reach the books when packing starts, COD when the buyer has paid the courier. */
+      advanceOrder: (id, status, extra) => {
+        const s = get()
+        const actor = me(s)
+        const order = s.orders.find((o) => o.id === id)
+        const from = { dikemas: 'baru', dikirim: 'dikemas', diterima: 'dikirim' }[status]
+        const allowed = isStaff(actor) || (status === 'diterima' && order?.accountId === actor?.id)
+        if (!order || order.status !== from || !allowed) return false
+        const next = stepTo(order, status, actor.name, extra)
+        let sales = s.sales
+        if (status === (order.payment === 'cod' ? 'diterima' : 'dikemas')) {
+          const sale = saleFromOrder(s, order, actor)
+          next.saleNo = sale.no
+          sales = [sale, ...sales]
+        }
+        set({ sales, orders: swap(s.orders, next), log: logged(s, 'pesanan', `mengubah ${order.no} jadi ${statusLabel(status).toLowerCase()}`, `/pesanan?no=${order.no}`) })
+        return true
+      },
+      cancelOrder: (id, reason) => {
+        const s = get()
+        const actor = me(s)
+        const order = s.orders.find((o) => o.id === id)
+        const allowed = order && ((isStaff(actor) && staffCanCancel(order)) || (order.accountId === actor?.id && buyerCanCancel(order)))
+        if (!allowed) return false
+        const by = actor.id === order.accountId ? 'pembeli' : 'toko'
+        const refund = (x) => ({
+          ...x,
+          status: 'retur',
+          returns: [{ at: now(), shiftId: s.shift?.id ?? null, keys: x.lines.map((l) => l.key), method: order.payment, amount: x.total, shipping: x.shipping, restock: true }],
+        })
+        set({
+          orders: swap(s.orders, stepTo(order, 'dibatalkan', actor.name, { cancel: { by, reason, at: now() } })),
+          products: moveStock(s.products, order.lines, 1),
+          sales: order.saleNo ? s.sales.map((x) => (x.no === order.saleNo ? refund(x) : x)) : s.sales,
+          log: logged(s, 'pesanan', `membatalkan ${order.no}`, `/pesanan?no=${order.no}`),
+        })
+        return true
+      },
 
       openShift: (cashier, openingCash) =>
-        set({ shift: { id: uid(), cashier, openingCash, openedAt: now(), moves: [] } }),
+        set((s) => {
+          need(s, 'jual')
+          return { shift: { id: uid(), cashier, openingCash, openedAt: now(), moves: [] }, log: logged(s, 'shift', `membuka shift atas nama ${cashier}`, '/shift') }
+        }),
       addCashMove: (type, amount, reason) =>
-        set((s) => ({ shift: { ...s.shift, moves: [...s.shift.moves, { id: uid(), at: now(), type, amount, reason }] } })),
+        set((s) => {
+          need(s, 'jual')
+          return { shift: { ...s.shift, moves: [...s.shift.moves, { id: uid(), at: now(), type, amount, reason }] } }
+        }),
       closeShift: (counted, note) =>
         set((s) => {
+          need(s, 'jual')
           const cash = shiftCash(s.shift, s.sales)
           const mine = s.sales.filter((x) => x.shiftId === s.shift.id)
           const closed = {
@@ -84,10 +333,11 @@ export const useShop = create(
             salesCount: mine.length,
             salesTotal: mine.reduce((t, x) => t + x.total - refundedOf(x), 0),
           }
-          return { shift: null, shifts: [closed, ...s.shifts] }
+          return { shift: null, shifts: [closed, ...s.shifts], log: logged(s, 'shift', `menutup shift ${s.shift.cashier}`, '/shift') }
         }),
 
       addProductToCart: (product, serial) => {
+        need(get(), 'jual')
         const { cart } = get()
         if (product.serials) {
           if (cart.lines.some((l) => l.productId === product.id && l.serial === serial)) return false
@@ -117,6 +367,7 @@ export const useShop = create(
         return true
       },
       addJobToCart: (job) => {
+        need(get(), 'jual')
         const { cart } = get()
         if (cart.lines.some((l) => l.jobId === job.id)) return
         const line = {
@@ -151,6 +402,13 @@ export const useShop = create(
 
       checkout: (payments, change) => {
         const s = get()
+        const actor = need(s, 'jual')
+        // An online order in another tab may have taken the last unit while this ticket was open.
+        const gone = s.cart.lines.find((l) => {
+          const p = l.productId && s.products.find((x) => x.id === l.productId)
+          return l.productId && (!p || (p.serials ? !p.serials.includes(l.serial) : p.stock < l.qty))
+        })
+        if (gone) return { error: `${gone.name} sudah tidak tersedia. Keluarkan dari nota dulu.` }
         const t = cartTotals(s.cart, s.settings)
         const customer = s.customers.find((c) => c.id === s.cart.customerId)
         const paid = payments.reduce((x, p) => x + p.amount, 0)
@@ -159,7 +417,8 @@ export const useShop = create(
           id: uid(),
           no: nextNo(s.sales, 'SN'),
           at,
-          cashier: s.shift.cashier,
+          channel: 'toko',
+          cashier: actor.role === 'admin' ? actor.name : s.shift.cashier,
           shiftId: s.shift.id,
           customerId: customer?.id ?? null,
           customerName: customer?.name ?? null,
@@ -200,21 +459,24 @@ export const useShop = create(
         }
         const jobIds = s.cart.lines.map((l) => l.jobId).filter(Boolean)
         const jobs = s.jobs.map((j) => (jobIds.includes(j.id) ? { ...j, stage: 'selesai', saleId: sale.id } : j))
-        set({ sales: [sale, ...s.sales], products, jobs, cart: emptyCart() })
-        return sale
+        set({ sales: [sale, ...s.sales], products, jobs, cart: emptyCart(), log: logged(s, 'transaksi', `menjual lewat nota ${sale.no}`, `/transaksi?nota=${sale.no}`) })
+        return { sale }
       },
       settleSale: (id, payments) =>
-        set((s) => ({
-          sales: s.sales.map((x) => {
-            if (x.id !== id) return x
-            const all = [...x.payments, ...payments.map((p) => ({ ...p, at: now(), shiftId: s.shift.id }))]
-            const paid = all.reduce((t, p) => t + p.amount, 0)
-            return { ...x, payments: all, status: paid >= x.due ? 'lunas' : 'dp' }
-          }),
-        })),
+        set((s) => {
+          need(s, 'transaksi')
+          const sale = s.sales.find((x) => x.id === id)
+          const all = [...sale.payments, ...payments.map((p) => ({ ...p, at: now(), shiftId: s.shift.id }))]
+          const paid = all.reduce((t, p) => t + p.amount, 0)
+          return {
+            sales: swap(s.sales, { ...sale, payments: all, status: paid >= sale.due ? 'lunas' : 'dp' }),
+            log: logged(s, 'transaksi', `mencatat pelunasan ${sale.no}`, `/transaksi?nota=${sale.no}`),
+          }
+        }),
       returnLines: (id, keys, method, restock) =>
         set((s) => {
           const sale = s.sales.find((x) => x.id === id)
+          need(s, 'transaksi')
           const amount = refundValue(sale, keys)
           const entry = { at: now(), shiftId: s.shift.id, keys, method, amount, restock }
           const returns = [...(sale.returns ?? []), entry]
@@ -224,19 +486,27 @@ export const useShop = create(
           return {
             sales: s.sales.map((x) => (x.id === id ? { ...x, returns, status: full ? 'retur' : x.status } : x)),
             products: restock ? moveStock(s.products, lines, 1) : s.products,
+            log: logged(s, 'transaksi', `mencatat retur ${sale.no}`, `/transaksi?nota=${sale.no}`),
           }
         }),
 
       saveProduct: (product) =>
         set((s) => {
+          need(s, 'produk.ubah')
+          const log = logged(s, 'produk', `${product.id ? 'mengubah' : 'menambah'} ${product.name}`, `/produk?cari=${encodeURIComponent(product.sku)}`)
           const clean = { ...product, stock: product.serials ? product.serials.length : product.stock }
           return s.products.some((p) => p.id === clean.id)
-            ? { products: s.products.map((p) => (p.id === clean.id ? { ...p, ...clean } : p)) }
-            : { products: [{ specs: [], photo: null, ...clean, id: uid() }, ...s.products] }
+            ? { products: s.products.map((p) => (p.id === clean.id ? { ...p, ...clean } : p)), log }
+            : { products: [{ specs: [], photo: null, ...clean, id: uid() }, ...s.products], log }
         }),
-      removeProduct: (id) => set((s) => ({ products: s.products.filter((p) => p.id !== id) })),
+      removeProduct: (id) =>
+        set((s) => {
+          need(s, 'produk.ubah')
+          return { products: s.products.filter((p) => p.id !== id), log: logged(s, 'produk', `menghapus ${s.products.find((p) => p.id === id)?.name}`, '/produk') }
+        }),
 
       saveCustomer: (customer) => {
+        need(get(), 'pelanggan')
         if (customer.id) {
           set((s) => ({ customers: s.customers.map((c) => (c.id === customer.id ? { ...c, ...customer } : c)) }))
           return customer.id
@@ -247,16 +517,30 @@ export const useShop = create(
       },
 
       saveJob: (job) =>
-        set((s) =>
-          job.id
+        set((s) => {
+          need(s, 'servis')
+          return job.id
             ? { jobs: s.jobs.map((j) => (j.id === job.id ? { ...j, ...job } : j)) }
-            : { jobs: [{ ...job, id: uid(), no: nextNo(s.jobs, 'SV'), stage: 'diterima', receivedAt: now() }, ...s.jobs] },
-        ),
-      moveJob: (id, stage) => set((s) => ({ jobs: s.jobs.map((j) => (j.id === id ? { ...j, stage } : j)) })),
+            : { jobs: [{ ...job, id: uid(), no: nextNo(s.jobs, 'SV'), stage: 'diterima', receivedAt: now() }, ...s.jobs] }
+        }),
+      moveJob: (id, stage) =>
+        set((s) => {
+          need(s, 'servis')
+          const job = s.jobs.find((j) => j.id === id)
+          const label = JOB_STAGES.find((x) => x.id === stage)?.label.toLowerCase() ?? stage
+          return { jobs: swap(s.jobs, { ...job, stage }), log: logged(s, 'servis', `memindahkan ${job.no} ke ${label}`, '/servis') }
+        }),
 
-      loadSample: () => set({ ...buildSample(), cart: emptyCart(), held: [], shift: null, shifts: [] }),
-      clearData: () =>
+      loadSample: () => {
+        need(get(), 'atur')
+        set({ ...buildSample(), cart: emptyCart(), held: [], shift: null, shifts: [], baskets: {}, log: [] })
+      },
+      clearData: () => {
+        need(get(), 'atur')
         set({
+          orders: [],
+          baskets: {},
+          log: [],
           products: [],
           customers: [],
           sales: [],
@@ -266,19 +550,26 @@ export const useShop = create(
           shift: null,
           cart: emptyCart(),
           isSample: false,
-        }),
-      importData: (data) => set({ ...data, cart: emptyCart() }),
+        })
+      },
+      importData: (data) => {
+        need(get(), 'atur')
+        set({ ...upgrade({ ...data, orders: data.orders ?? [] }), cart: emptyCart(), baskets: {} })
+      },
     }),
     {
       name: 'senar-pos',
-      version: 1,
+      version: 2,
+      migrate: upgrade,
       storage: createJSONStorage(() => shopStorage),
       onRehydrateStorage: () => () => markLoaded(),
     },
   ),
 )
 
-const DATA_KEYS = ['products', 'customers', 'sales', 'jobs', 'shifts', 'shift', 'held', 'settings', 'isSample']
+onOtherTab(() => useShop.persist.rehydrate())
+
+const DATA_KEYS = ['accounts', 'orders', 'log', 'products', 'customers', 'sales', 'jobs', 'shifts', 'shift', 'held', 'settings', 'isSample']
 export const exportData = () => Object.fromEntries(DATA_KEYS.map((k) => [k, useShop.getState()[k]]))
 export function readBackup(text) {
   const data = JSON.parse(text)

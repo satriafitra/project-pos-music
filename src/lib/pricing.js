@@ -6,7 +6,7 @@ export const METHODS = [
   { id: 'kartu', label: 'Kartu debit/kredit' },
   { id: 'transfer', label: 'Transfer bank' },
 ]
-export const methodLabel = (id) => METHODS.find((m) => m.id === id)?.label ?? id
+export const methodLabel = (id) => (id === 'cod' ? 'COD lewat kurir' : (METHODS.find((m) => m.id === id)?.label ?? id))
 
 export function discountAmount(disc, base) {
   if (!disc?.value) return 0

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Button, Confirm, Field, PageHead, Segmented } from '../components/ui'
+import { Button, Confirm, Field, MoneyInput, PageHead, Segmented } from '../components/ui'
 import { formatDate } from '../lib/format'
 import { saveFile } from '../lib/csv'
 import { exportData, readBackup, useShop } from '../store/useShop'
@@ -96,6 +96,19 @@ export default function Settings() {
         <Choice label="Harga di katalog" options={TAX_MODE} value={settings.priceIncludesTax} onChange={(v) => updateSettings({ priceIncludesTax: v })} />
       </Block>
 
+      <Block title="Toko online" note="Dilihat pembeli saat checkout dan membayar.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {settings.shipping.map((s) => (
+            <Field key={s.id} label={`Ongkos kirim ${s.label.toLowerCase()}`} hint={`Perkiraan ${s.eta}`}>
+              {(p) => <MoneyInput {...p} value={s.fee} onChange={(fee) => updateSettings({ shipping: settings.shipping.map((x) => (x.id === s.id ? { ...x, fee } : x)) })} />}
+            </Field>
+          ))}
+        </div>
+        <Field label="Petunjuk transfer bank" hint="Nama bank, nomor rekening, dan nama pemiliknya">
+          {(p) => <textarea {...p} rows={3} className="field py-2" {...text('bankInfo')} />}
+        </Field>
+      </Block>
+
       <Block title="Tampilan dan suara" note="Suara petikan dibuat langsung oleh browser, tanpa berkas audio.">
         <Choice label="Tema" options={THEMES} value={settings.theme} onChange={(theme) => updateSettings({ theme })} />
         <Choice
@@ -127,11 +140,11 @@ export default function Settings() {
             onClick={() =>
               setAsk({
                 title: 'Muat ulang data contoh?',
-                body: 'Produk, pelanggan, transaksi, dan servis sekarang diganti dengan data contoh. Shift yang terbuka ikut ditutup.',
+                body: 'Produk, pelanggan, transaksi, pesanan online, dan servis sekarang diganti dengan data contoh. Shift yang terbuka ikut ditutup, akun tetap ada.',
                 action: 'Muat data contoh',
                 run: () => {
                   loadSample()
-                  navigate('/')
+                  navigate('/ringkasan')
                 },
               })
             }
@@ -143,11 +156,11 @@ export default function Settings() {
             onClick={() =>
               setAsk({
                 title: 'Kosongkan semua data?',
-                body: 'Semua produk, pelanggan, transaksi, servis, dan shift terhapus dan tidak bisa dikembalikan. Pengaturan toko tetap ada.',
+                body: 'Semua produk, pelanggan, transaksi, pesanan online, servis, dan shift terhapus dan tidak bisa dikembalikan. Akun dan pengaturan toko tetap ada.',
                 action: 'Kosongkan data',
                 run: () => {
                   clearData()
-                  navigate('/')
+                  navigate('/ringkasan')
                 },
               })
             }

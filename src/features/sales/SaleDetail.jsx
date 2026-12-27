@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { PrinterIcon } from '@phosphor-icons/react'
 import { Button, Dialog, Field } from '../../components/ui'
 import PayDialog from '../register/PayDialog'
@@ -13,7 +14,7 @@ function ReturnForm({ sale, onDone }) {
   const gone = new Set((sale.returns ?? []).flatMap((r) => r.keys))
   const open = sale.lines.filter((l) => !gone.has(l.key))
   const [keys, setKeys] = useState([])
-  const [method, setMethod] = useState(sale.payments[0]?.method ?? 'tunai')
+  const [method, setMethod] = useState(METHODS.some((m) => m.id === sale.payments[0]?.method) ? sale.payments[0].method : 'tunai')
   const [restock, setRestock] = useState(true)
   const amount = refundValue(sale, keys)
 
@@ -72,7 +73,10 @@ export default function SaleDetail({ sale, onClose }) {
   const [paying, setPaying] = useState(false)
   const [returning, setReturning] = useState(false)
   const rest = outstandingOf(sale)
-  const canReturn = sale.status === 'lunas'
+  const order = useShop((s) => (sale.orderNo ? s.orders.find((o) => o.no === sale.orderNo) : null))
+  // Money can only move while a drawer is open, and a parcel on its way is cancelled from its order instead.
+  const hasShift = useShop((s) => Boolean(s.shift))
+  const canReturn = hasShift && sale.status === 'lunas' && (!order || order.status === 'diterima')
 
   return (
     <Dialog
@@ -85,7 +89,7 @@ export default function SaleDetail({ sale, onClose }) {
           <Button icon={PrinterIcon} className="flex-1" onClick={() => window.print()}>
             Cetak struk
           </Button>
-          {rest > 0 && (
+          {rest > 0 && hasShift && (
             <Button variant="pay" className="flex-1" onClick={() => setPaying(true)}>
               Lunasi {rupiah(rest)}
             </Button>
@@ -101,6 +105,12 @@ export default function SaleDetail({ sale, onClose }) {
       <div className="-mx-5 -mt-5 bg-sunken px-8 pb-6">
         <Receipt sale={sale} />
       </div>
+      {!hasShift && sale.status !== 'retur' && <p className="mt-4 text-soft">Pelunasan dan retur bisa dicatat setelah kasir dibuka.</p>}
+      {order && (
+        <Link to={`/pesanan?no=${order.no}`} className="mt-4 inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+          Buka pesanan {order.no}
+        </Link>
+      )}
       {sale.returns?.length > 0 && (
         <section className="mt-5">
           <h3 className="font-semibold">Riwayat retur</h3>
@@ -111,7 +121,7 @@ export default function SaleDetail({ sale, onClose }) {
                   {friendlyDate(r.at)}, {methodLabel(r.method)}
                   <span className="block text-sm text-soft">{r.restock ? 'Barang kembali ke stok' : 'Barang tidak kembali ke stok'}</span>
                 </span>
-                <span>-{rupiah(r.amount)}</span>
+                <span>-{rupiah(r.amount + (r.shipping ?? 0))}</span>
               </li>
             ))}
           </ul>

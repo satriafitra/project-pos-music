@@ -4,6 +4,7 @@ import { CaretDoubleLeftIcon, CaretDoubleRightIcon, SignOutIcon } from '@phospho
 import clsx from 'clsx'
 import Vinyl from './Vinyl'
 import { formatDate } from '../lib/format'
+import { roleLabel } from '../lib/access'
 import { useShop } from '../store/useShop'
 
 const SPRING = { type: 'spring', stiffness: 420, damping: 34 }
@@ -20,7 +21,7 @@ function ActiveTab() {
   )
 }
 
-export default function Sidebar({ groups, quick, onExit }) {
+export default function Sidebar({ account, home, groups, quick, onExit }) {
   const shift = useShop((s) => s.shift)
   const narrow = useShop((s) => s.settings.sidebar === 'narrow')
   const update = useShop((s) => s.updateSettings)
@@ -36,15 +37,15 @@ export default function Sidebar({ groups, quick, onExit }) {
         wide ? 'w-24 xl:w-64' : 'w-24',
       )}
     >
-      <NavLink to="/kasir" className={clsx('flex h-20 shrink-0 shorter:h-16 items-center gap-3 px-6', wide ? 'justify-center xl:justify-start' : 'justify-center')}>
+      <NavLink to={home} aria-label="Senar" className={clsx('flex h-20 shrink-0 shorter:h-16 items-center gap-3 px-6', wide ? 'justify-center xl:justify-start' : 'justify-center')}>
         <Vinyl className="size-11" />
         <span className={clsx('wide text-[27px]', wide ? 'sr-only xl:not-sr-only' : 'sr-only')}>Senar</span>
       </NavLink>
 
       <nav aria-label="Utama" className="min-h-0 flex-1 overflow-y-auto pb-5 pl-3 short:pt-4 [scrollbar-width:none]">
         {groups.map((g) => (
-          <div key={g.label} className="shorter:pt-1.5">
-            <p className={clsx('pb-1 pt-3.5 text-[13px] text-on-bar-soft shorter:sr-only', wide ? 'max-xl:pr-3 max-xl:text-center max-xl:tight:sr-only xl:px-4' : 'pr-3 text-center tight:sr-only')}>{g.label}</p>
+          <div key={g.label} className="tight:pt-1.5">
+            <p className={clsx('pb-1 pt-3.5 text-[13px] text-on-bar-soft tight:sr-only', wide ? 'max-xl:pr-3 max-xl:text-center xl:px-4' : 'pr-3 text-center')}>{g.label}</p>
             <ul>
               {g.items.map((it) => (
                 <li key={it.to}>
@@ -54,8 +55,8 @@ export default function Sidebar({ groups, quick, onExit }) {
                       clsx(
                         'group relative flex items-center',
                         wide
-                          ? 'h-15 flex-col justify-center gap-0.5 pr-3 text-[12px] max-xl:shorter:h-12 xl:h-11 xl:flex-row xl:justify-start xl:gap-3 xl:px-2 xl:text-[15px]'
-                          : 'h-15 flex-col justify-center gap-0.5 pr-3 text-[12px] shorter:h-12',
+                          ? 'h-15 flex-col justify-center gap-0.5 pr-3 text-[12px] max-xl:tight:h-12 xl:shorter:h-10 xl:h-11 xl:flex-row xl:justify-start xl:gap-3 xl:px-2 xl:text-[15px]'
+                          : 'h-15 flex-col justify-center gap-0.5 pr-3 text-[12px] tight:h-12',
                         isActive ? 'font-bold text-ink' : 'font-medium text-on-bar-soft hover:text-white',
                       )
                     }
@@ -72,6 +73,12 @@ export default function Sidebar({ groups, quick, onExit }) {
                           <it.icon weight="bold" size={19} aria-hidden="true" />
                         </span>
                         <span className="relative">{it.label}</span>
+                        {it.n > 0 && (
+                          <span className={clsx('grid h-6 min-w-6 place-items-center rounded-full bg-amber px-1.5 text-[13px] font-bold text-coal max-xl:absolute max-xl:right-4 max-xl:top-0.5', wide ? 'xl:relative xl:ml-auto xl:mr-3' : 'absolute right-4 top-0.5')}>
+                            {it.n}
+                            <span className="sr-only"> menunggu</span>
+                          </span>
+                        )}
                       </>
                     )}
                   </NavLink>
@@ -84,12 +91,16 @@ export default function Sidebar({ groups, quick, onExit }) {
 
       <div className="relative shrink-0 px-3 pb-4 pt-3">
         <span aria-hidden="true" className="rings absolute inset-0 opacity-95 [--at:0%_100%] [--u:30px]" />
-        {shift && (
-          <NavLink to="/shift" className={clsx('relative mb-3 rounded-[20px] bg-cream p-3 leading-tight text-coal hover:bg-white', wide ? 'hidden xl:block short:hidden!' : 'hidden')}>
-            <span className="block truncate font-bold">{shift.cashier}</span>
-            <span className="text-sm">Shift buka pukul {formatDate(shift.openedAt, 'HH.mm')}</span>
-          </NavLink>
-        )}
+        <NavLink
+          to={account.role === 'admin' ? '/akun' : '/shift'}
+          className={clsx('relative mb-3 rounded-[20px] bg-cream p-3 leading-tight text-coal hover:bg-white', wide ? 'hidden xl:block short:hidden!' : 'hidden')}
+        >
+          <span className="block truncate font-bold">{account.name}</span>
+          <span className="block truncate text-sm">
+            {roleLabel(account.role)}
+            {shift && account.role !== 'admin' && `, shift buka ${formatDate(shift.openedAt, 'HH.mm')}`}
+          </span>
+        </NavLink>
         <button
           type="button"
           onClick={onExit}
@@ -101,7 +112,7 @@ export default function Sidebar({ groups, quick, onExit }) {
           <SignOutIcon weight="bold" size={19} aria-hidden="true" />
           Keluar
         </button>
-        <div className={clsx('relative flex gap-1 rounded-[24px] bg-bar p-1', wide ? 'flex-col items-center max-xl:shorter:hidden xl:flex-row xl:justify-between' : 'flex-col items-center')}>
+        <div className={clsx('relative flex gap-1 rounded-[24px] bg-bar p-1', wide ? 'flex-col items-center max-xl:tight:hidden xl:flex-row xl:justify-between' : 'flex-col items-center')}>
           {quick.map((q) => (
             <button
               key={q.key}
@@ -109,7 +120,7 @@ export default function Sidebar({ groups, quick, onExit }) {
               aria-label={q.label}
               title={q.label}
               onClick={q.run}
-              className={clsx('grid size-11 place-items-center rounded-full text-on-bar-soft hover:bg-white/10 hover:text-white', !wide && 'shorter:hidden')}
+              className={clsx('grid size-11 place-items-center rounded-full text-on-bar-soft hover:bg-white/10 hover:text-white', !wide && 'tight:hidden')}
             >
               <q.icon weight="bold" size={20} aria-hidden="true" />
             </button>

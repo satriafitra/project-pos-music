@@ -16,7 +16,7 @@ Palet dipilih pemilik proyek: hijau tua, cokelat, oranye, dan putih.
 
 | Nama | Nilai | Dipakai untuk |
 |---|---|---|
-| green | `#13341E` | Sidebar, tombol utama, banner Ringkasan dan Shift |
+| green | `#13341E` | Sidebar, tombol utama, banner Dashboard dan Shift |
 | fern | `#4E7145` | Batang grafik, kategori akustik, banner Produk |
 | amber | `#EB9C35` | Tombol tambah aksesori, titik fretboard, tombol utama di tema gelap |
 | rust | `#C4501B` | Tombol bayar, tombol tambah gitar, ikon menu aktif |
@@ -29,7 +29,30 @@ Tiap halaman punya satu warna banner sendiri supaya kasir tahu sedang di mana ta
 
 Alas foto studio memakai versi muda dari warna kategorinya (`paint` di `src/data/categories.js`).
 
-## Layar buka toko
+## Halaman depan
+
+Dinding toko gitar di atas fern, supaya beda dari layar buka toko yang hijau tua. Tiap bagian punya warna alas dan susunan sendiri, dan tiap bagian memperagakan aplikasinya dengan logika yang sama, bukan gambar hiasan.
+
+- **Header:** menyatu dengan dinding saat di atas, lalu lepas jadi pil melayang. Penanda krem bergeser ke bagian yang sedang dibaca, dan piringan di logo berputar mengikuti gulir.
+- **Dinding:** empat gitar utuh digantung selang-seling supaya bodi berada di samping leher tetangganya. Gitar berayun saat tersenggol kursor. Yang diketuk terbang ke nota dan meninggalkan siluet.
+- **Album:** sebelas fitur sebagai lagu di sisi A (di depan pembeli) dan sisi B (di belakang meja). Ganti lagu berarti sampul lama ditarik dari tumpukan. Sampulnya memuat gambar layar asli dari `public/landing`. Kalau tampilan aplikasi berubah, gambar ini perlu dipotret ulang.
+- **Pedal:** potongan, PPN, tukar tambah, dan DP memakai `cartTotals`, jadi urutannya selalu sama dengan kasir. Kenopnya `input range` asli, jadi bisa dipakai lewat keyboard.
+- **Fretboard:** komponen yang sama dengan halaman Dashboard, diisi data contoh.
+- **Catatan:** batasan template ditulis terang, masing-masing di samping sebuah pick. Tidak ada testimoni, logo klien, atau angka pemakaian, karena belum ada yang nyata.
+- **Footer:** nama Senar besar dengan enam senar di depannya. Kursor yang lewat hanya menggetarkan senar, bunyinya keluar saat ditekan.
+
+Bentuk khas halaman ini: gelombang tiga warna di batas bagian (`Wave`), tombol yang punya tebal dan turun saat ditekan (`press`), dan garis bawah tautan yang berubah jadi tiga warna (`groove`).
+
+## Tiga role, tiga tampilan
+
+- **Masuk:** tiap akun contoh adalah sampul piringan hitam. Yang dipilih tegak dan piringannya keluar. Sampul hilang sendiri kalau password contohnya sudah diganti.
+- **Pembeli:** tanpa sidebar. Kolom cari jadi pusat header, menunya empat, dan di ponsel pindah ke bawah. Kartu barang memakai bentuk lengkung yang sama dengan katalog kasir.
+- **Kasir:** sidebar hanya berisi pekerjaan harian. Pesanan baru berbunyi dan muncul sebagai angka di menu.
+- **Penjual:** pantauan di urutan pertama. Dashboard dibuka dengan status pesanan, lalu aktivitas dan laci, baru omzet.
+- **Status pesanan** digambar sebagai leher gitar: empat fret untuk empat tahap, dan nada yang ditekan adalah posisi paket. Warna status sama di semua role: amber menunggu, cocoa dikemas, rust dikirim, fern diterima. Tulisannya selalu ikut, jadi arti tidak bergantung pada warna.
+- **Barang tanpa foto** memakai label bergaris dengan namanya, tidak pernah foto barang lain.
+
+## Layar buka kasir
 
 Satu Telecaster melintang selebar layar, dan form buka shift adalah label harga yang digantung di lehernya. Layar ini bukan login: semua isian boleh kosong, dan satu tombol langsung masuk ke kasir. Di sebelahnya ada hal nyata yang menunggu dikerjakan hari itu.
 
@@ -62,6 +85,10 @@ Menu dibagi empat: Jual, Toko, Pantau, Atur. Tab halaman aktif berwarna sama den
 | Label berayun lalu diam | Menunjukkan bahwa form menggantung di gitar, sekali saat layar dibuka |
 | Struk keluar dari atas | Menandai transaksi selesai |
 | Kartu servis berpindah kolom | Mempertahankan orientasi |
+| Senar kuning menjalar di leher status | Menunjukkan sejauh mana paket berjalan |
+| Sampul akun tegak, piringan keluar | Menandai akun yang dipilih |
+| Gitar di toko berayun pelan | Meneruskan dinding gitar dari halaman depan, diam kalau gerak dikurangi |
+| Header landing lepas jadi pil | Memberi ruang baca setelah halaman bergulir |
 | Titik fretboard muncul per fret | Mengajarkan arah baca, dari jam buka ke jam tutup |
 
 Tidak ada gerak yang berulang terus. Semua gerak mati saat `prefers-reduced-motion: reduce`.

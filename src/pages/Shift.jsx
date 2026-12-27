@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Button, Dialog, Field, MoneyInput, PageHead, Segmented } from '../components/ui'
 import Money from '../components/Money'
 import ExitDialog from '../features/shift/ExitDialog'
 import { formatDate, friendlyDate, gapText, rupiah } from '../lib/format'
 import { shiftCash } from '../lib/pricing'
+import { useCan } from '../store/useAccount'
 import { useShop } from '../store/useShop'
 
 const MOVE_TYPES = [
@@ -58,11 +60,11 @@ function MoveDialog({ onClose, available }) {
 export default function Shift() {
   const { shift, shifts, sales } = useShop()
   const [dialog, setDialog] = useState(null)
+  const isAdmin = useCan('monitor')
   const cash = useMemo(() => (shift ? shiftCash(shift, sales) : null), [shift, sales])
-  if (!shift) return null
-  const mine = sales.filter((s) => s.shiftId === shift.id)
+  const mine = shift ? sales.filter((s) => s.shiftId === shift.id) : []
 
-  const rows = [
+  const rows = shift && [
     ['Kas awal', shift.openingCash],
     ['Penjualan dan pelunasan tunai', cash.cashIn],
     ['Retur tunai', -cash.cashOut],
@@ -71,32 +73,43 @@ export default function Shift() {
 
   return (
     <div className="mx-auto max-w-[1100px] px-4 py-6 sm:py-8 xl:px-6">
-      <PageHead title="Shift" note={`${shift.cashier}, dibuka ${friendlyDate(shift.openedAt).toLowerCase()}`}>
-        <Button onClick={() => setDialog('move')}>Catat uang laci</Button>
-        <Button variant="pay" onClick={() => setDialog('close')}>
-          Tutup shift dan keluar
-        </Button>
+      <PageHead title="Shift" note={shift ? `${shift.cashier}, dibuka ${friendlyDate(shift.openedAt).toLowerCase()}` : 'Belum ada shift yang berjalan'}>
+        {shift ? (
+          <>
+            <Button onClick={() => setDialog('move')}>Catat uang laci</Button>
+            <Button variant="pay" onClick={() => setDialog('close')}>
+              {isAdmin ? 'Tutup shift' : 'Tutup shift dan keluar'}
+            </Button>
+          </>
+        ) : (
+          <Link to="/buka-kasir" className="inline-flex min-h-11 items-center rounded-full bg-amber px-5 font-semibold text-coal hover:bg-surf">
+            Buka kasir
+          </Link>
+        )}
       </PageHead>
 
-      <div className="grid items-start gap-6 xl:grid-cols-2">
-        <section aria-labelledby="laci" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">
-          <h2 id="laci" className="text-lg font-semibold">
-            Uang yang seharusnya ada di laci
-          </h2>
-          <Money value={cash.expected} className="wide mt-1 block text-[clamp(2rem,1.4rem+2.8vw,3.4rem)]" />
-          <p className="mt-3 text-soft">{mine.length} nota di shift ini. Pembayaran nontunai tidak masuk hitungan laci.</p>
-        </section>
-        <dl className="rounded-panel bg-panel p-5 shadow-soft sm:p-7 [&>div:first-child]:border-t-0 [&>div:last-child]:border-b-0">
-          {rows.map(([k, v], i) => (
-            <div key={i} className="flex justify-between gap-4 border-t border-line py-2.5 last:border-b">
-              <dt className="min-w-0">{k}</dt>
-              <dd className="shrink-0 font-semibold">{i === 0 ? rupiah(v) : signed(v)}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      {shift && (
+        <div className="grid items-start gap-6 xl:grid-cols-2">
+          <section aria-labelledby="laci" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">
+            <h2 id="laci" className="text-lg font-semibold">
+              Uang yang seharusnya ada di laci
+            </h2>
+            <Money value={cash.expected} className="wide mt-1 block text-[clamp(2rem,1.4rem+2.8vw,3.4rem)]" />
+            <p className="mt-3 text-soft">{mine.length} nota di shift ini. Pembayaran nontunai tidak masuk hitungan laci.</p>
+          </section>
+          <dl className="rounded-panel bg-panel p-5 shadow-soft sm:p-7 [&>div:first-child]:border-t-0 [&>div:last-child]:border-b-0">
+            {rows.map(([k, v], i) => (
+              <div key={i} className="flex justify-between gap-4 border-t border-line py-2.5 last:border-b">
+                <dt className="min-w-0">{k}</dt>
+                <dd className="shrink-0 font-semibold">{i === 0 ? rupiah(v) : signed(v)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
 
-      <section aria-labelledby="riwayat" className="mt-14">
+      {isAdmin && (
+      <section aria-labelledby="riwayat" className={shift ? 'mt-14' : ''}>
         <h2 id="riwayat" className="wide mb-3 text-xl">
           Shift sebelumnya
         </h2>
@@ -125,6 +138,7 @@ export default function Shift() {
           </ul>
         )}
       </section>
+      )}
 
       {dialog === 'move' && <MoveDialog available={cash.expected} onClose={() => setDialog(null)} />}
       {dialog === 'close' && <ExitDialog onClose={() => setDialog(null)} />}

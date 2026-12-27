@@ -20,6 +20,7 @@ export default function Receipt({ sale, className = '' }) {
       <hr className="my-3 border-dashed border-black/40" />
       <Row label="Nota" value={sale.no} />
       <Row label="Waktu" value={formatDate(sale.at, 'd MMM yyyy, HH.mm')} />
+      {sale.orderNo && <Row label="Pesanan" value={sale.orderNo} />}
       <Row label="Kasir" value={sale.cashier} />
       {sale.customerName && <Row label="Pelanggan" value={sale.customerName} />}
       <hr className="my-3 border-dashed border-black/40" />
@@ -39,7 +40,8 @@ export default function Receipt({ sale, className = '' }) {
       <hr className="my-3 border-dashed border-black/40" />
       {sale.gross - sale.discount !== sale.subtotal && <Row label="Potongan nota" value={`-${rupiah(sale.subtotal - (sale.gross - sale.discount))}`} />}
       <Row label={`${sale.taxIncluded ? 'Termasuk PPN' : 'PPN'} ${sale.ppn}%`} value={rupiah(sale.tax)} />
-      <Row label="Total" value={rupiah(sale.total)} strong />
+      {sale.shipping > 0 && <Row label="Ongkos kirim" value={rupiah(sale.shipping)} />}
+      <Row label="Total" value={rupiah(sale.total + (sale.shipping ?? 0))} strong />
       {sale.tradeIn && <Row label={`Tukar tambah ${sale.tradeIn.name}`} value={`-${rupiah(sale.tradeIn.value)}`} />}
       {sale.payments.map((p, i) => (
         <Row key={i} label={methodLabel(p.method)} value={rupiah(p.tendered ?? p.amount)} />

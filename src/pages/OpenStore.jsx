@@ -1,33 +1,39 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
+import { ArrowLeftIcon, SignOutIcon } from '@phosphor-icons/react'
 import { Button, Field, MoneyInput } from '../components/ui'
 import Strings from '../components/Strings'
 import Vinyl from '../components/Vinyl'
 import StorageWarning from '../components/StorageWarning'
 import { formatDate, friendlyDate, gapText, rupiah } from '../lib/format'
+import { useAccount } from '../store/useAccount'
 import { useShop } from '../store/useShop'
 import { useUi } from '../store/useUi'
 
 const EASE = [0.2, 0.7, 0.2, 1]
 
 export default function OpenStore() {
-  const { shift, shifts, openShift, settings, jobs, sales, products } = useShop()
+  const { shift, shifts, openShift, settings, jobs, sales, products, orders, signOut } = useShop()
+  const account = useAccount()
+  const isAdmin = account.role === 'admin'
   const ring = useUi((s) => s.ring)
   const ringAll = useUi((s) => s.ringAll)
   const navigate = useNavigate()
   const last = shifts[0]
-  const [cashier, setCashier] = useState('')
+  const [cashier, setCashier] = useState(account.name)
   const [cash, setCash] = useState(last?.counted ?? 0)
   const [leaving, setLeaving] = useState(false)
 
   useEffect(() => {
-    document.title = 'Buka toko | Senar'
+    document.title = 'Buka kasir | Senar'
+    window.scrollTo(0, 0)
   }, [])
 
   if (shift && !leaving) return <Navigate to="/kasir" replace />
 
   const waiting = [
+    { n: orders.filter((o) => o.status === 'baru').length, what: 'pesanan online belum dicek' },
     { n: jobs.filter((j) => j.stage === 'siap').length, what: 'servis siap diambil' },
     { n: sales.filter((s) => s.status === 'dp').length, what: 'nota DP belum lunas' },
     { n: products.filter((p) => p.price > 0 && p.stock <= p.minStock).length, what: 'barang perlu dipesan lagi' },
@@ -35,7 +41,7 @@ export default function OpenStore() {
 
   const submit = (e) => {
     e.preventDefault()
-    openShift(cashier.trim() || 'Kasir', cash)
+    openShift(cashier.trim() || account.name, cash)
     setLeaving(true)
     ringAll()
     setTimeout(() => navigate('/kasir'), 480)
@@ -46,18 +52,35 @@ export default function OpenStore() {
     <main className="flex min-h-dvh flex-col overflow-hidden bg-green text-cream [--g:176vw] sm:[--g:130vw] lg:[--g:min(98vw,1900px,205vh)]">
       <StorageWarning />
       <header className="relative z-10 flex items-center justify-between gap-6 lg:justify-start px-5 pt-5 sm:px-10">
-        <p className="wide flex items-center gap-3 text-3xl">
+        <Link to="/" aria-label="Senar, ke halaman depan" className="on-bar wide flex min-h-11 items-center gap-3 rounded-full text-3xl">
           <Vinyl className="size-10" />
           Senar
+        </Link>
+        <p className="hidden sm:block lg:border-l lg:border-cream/30 lg:pl-6">
+          {settings.storeName}, {formatDate(new Date(), 'EEEE d MMMM yyyy')}
         </p>
-        <p className="text-right text-sm sm:text-base lg:border-l lg:border-cream/30 lg:pl-6">
-          <span className="hidden sm:inline">{settings.storeName}, </span>
-          {formatDate(new Date(), 'EEEE d MMMM yyyy')}
-        </p>
+        {isAdmin ? (
+          <Link to="/ringkasan" className="on-bar inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-cream px-4 font-semibold text-coal transition-colors hover:bg-white sm:px-5">
+            <ArrowLeftIcon weight="bold" size={18} aria-hidden="true" />
+            Dashboard
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              navigate('/masuk')
+              signOut()
+            }}
+            className="on-bar inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-cream px-4 font-semibold text-coal transition-colors hover:bg-white sm:px-5"
+          >
+            <SignOutIcon weight="bold" size={18} aria-hidden="true" />
+            Keluar
+          </button>
+        )}
       </header>
 
       <div className="relative mx-auto flex w-full flex-1 flex-col justify-center pb-8 pt-6 lg:w-(--g) lg:pt-2">
-        <h1 className="wide relative z-10 px-5 text-[clamp(2.8rem,13vw,5.5rem)] sm:px-10 lg:hidden">Buka toko hari ini</h1>
+        <h1 className="wide relative z-10 px-5 text-[clamp(2.8rem,13vw,5.5rem)] sm:px-10 lg:hidden">Buka kasir hari ini</h1>
 
         <div className="relative h-[calc(var(--g)*0.165)] max-lg:mt-4 lg:h-[calc(var(--g)*0.162)]">
           <motion.span
@@ -81,7 +104,7 @@ export default function OpenStore() {
             transition={{ duration: leaving ? 0.45 : 0.9, ease: EASE }}
           />
           <h1 className="wide absolute bottom-[calc(var(--g)*0.044)] left-10 hidden text-[calc(var(--g)*0.056)] leading-none lg:block">
-            Buka toko hari ini
+            Buka kasir hari ini
           </h1>
         </div>
 
@@ -101,11 +124,11 @@ export default function OpenStore() {
                 <span aria-hidden="true" className="ml-7 block size-5 rounded-full border-[3px] border-edge bg-green lg:mx-auto" />
                 {last && (
                   <p role="status" className="mt-4 rounded-ctl bg-sunken px-4 py-2.5 text-sm">
-                    <strong>{last.cashier}</strong> sudah keluar, {friendlyDate(last.closedAt).toLowerCase()}. Isi laci: {gapText(last.counted - last.expected).replace(/^./, (c) => c.toLowerCase())}.
+                    <strong>{last.cashier}</strong> menutup shift, {friendlyDate(last.closedAt).toLowerCase()}. Isi laci: {gapText(last.counted - last.expected).replace(/^./, (c) => c.toLowerCase())}.
                   </p>
                 )}
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <Field label="Nama kasir" hint="Boleh kosong, tercetak di struk">
+                  <Field label="Nama kasir" hint="Tercetak di struk">
                     {(p) => (
                       <input
                         {...p}
@@ -125,7 +148,7 @@ export default function OpenStore() {
                 <Button type="submit" variant="main" className="mt-5 min-h-14! w-full text-lg">
                   Masuk ke kasir
                 </Button>
-                <p className="mt-3 text-center text-sm text-soft">Tidak perlu akun atau password.</p>
+                <p className="mt-3 text-center text-sm text-soft">Masuk sebagai {account.username}</p>
               </form>
             </div>
           </motion.div>
