@@ -1,0 +1,168 @@
+import { useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Button, Confirm, Field, PageHead, Segmented } from '../components/ui'
+import { formatDate } from '../lib/format'
+import { saveFile } from '../lib/csv'
+import { exportData, readBackup, useShop } from '../store/useShop'
+import { useUi } from '../store/useUi'
+
+const THEMES = [
+  { id: 'light', label: 'Terang' },
+  { id: 'dark', label: 'Gelap' },
+]
+const ONOFF = [
+  { id: true, label: 'Nyala' },
+  { id: false, label: 'Mati' },
+]
+const TAX_MODE = [
+  { id: true, label: 'Sudah termasuk PPN' },
+  { id: false, label: 'Ditambah PPN' },
+]
+
+function Block({ title, note, children }) {
+  return (
+    <section className="grid gap-x-12 gap-y-4 border-t border-line py-8 md:grid-cols-[260px_minmax(0,1fr)]">
+      <div>
+        <h2 className="wide text-lg">{title}</h2>
+        {note && <p className="mt-1 text-soft">{note}</p>}
+      </div>
+      <div className="max-w-xl space-y-4">{children}</div>
+    </section>
+  )
+}
+
+function Choice({ label, ...rest }) {
+  return (
+    <div>
+      <p className="mb-1.5 text-sm font-semibold">{label}</p>
+      <Segmented label={label} {...rest} />
+    </div>
+  )
+}
+
+export default function Settings() {
+  const { settings, updateSettings, loadSample, clearData, importData } = useShop()
+  const { toast, ringString } = useUi()
+  const navigate = useNavigate()
+  const file = useRef(null)
+  const [ask, setAsk] = useState(null)
+  const [importError, setImportError] = useState('')
+  const text = (key) => ({ value: settings[key], onChange: (e) => updateSettings({ [key]: e.target.value }) })
+
+  const pickFile = async (e) => {
+    const f = e.target.files[0]
+    e.target.value = ''
+    if (!f) return
+    try {
+      const data = readBackup(await f.text())
+      setImportError('')
+      setAsk({
+        title: 'Ganti data dengan isi cadangan?',
+        body: `Berkas ${f.name} berisi ${data.products.length} produk dan ${data.sales.length} transaksi. Semua data yang ada sekarang akan diganti.`,
+        action: 'Pulihkan cadangan',
+        run: () => {
+          importData(data)
+          toast('Cadangan dipulihkan.')
+        },
+      })
+    } catch (err) {
+      setImportError(err instanceof SyntaxError ? 'Berkas tidak bisa dibaca sebagai JSON.' : err.message)
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-[1000px] px-4 py-6 sm:py-8 xl:px-6">
+      <PageHead title="Pengaturan" note="Perubahan langsung tersimpan di browser ini." />
+
+      <Block title="Toko" note="Tercetak di kepala dan kaki struk.">
+        <Field label="Nama toko">{(p) => <input {...p} className="field" autoComplete="organization" {...text('storeName')} />}</Field>
+        <Field label="Alamat">{(p) => <input {...p} className="field" autoComplete="street-address" {...text('address')} />}</Field>
+        <Field label="Telepon">{(p) => <input {...p} type="tel" className="field" autoComplete="tel" {...text('phone')} />}</Field>
+        <Field label="Pesan di kaki struk">{(p) => <textarea {...p} rows={2} className="field py-2" {...text('footer')} />}</Field>
+      </Block>
+
+      <Block title="Pajak" note="Tarif efektif PPN barang nonmewah di 2026 adalah 11%. Pastikan lagi ke konsultan pajak Anda.">
+        <Field label="Tarif PPN (%)" className="max-w-40">
+          {(p) => (
+            <input
+              {...p}
+              inputMode="numeric"
+              className="field"
+              value={settings.ppn}
+              onChange={(e) => updateSettings({ ppn: Math.min(100, Number(e.target.value.replace(/\D/g, '')) || 0) })}
+            />
+          )}
+        </Field>
+        <Choice label="Harga di katalog" options={TAX_MODE} value={settings.priceIncludesTax} onChange={(v) => updateSettings({ priceIncludesTax: v })} />
+      </Block>
+
+      <Block title="Tampilan dan suara" note="Suara petikan dibuat langsung oleh browser, tanpa berkas audio.">
+        <Choice label="Tema" options={THEMES} value={settings.theme} onChange={(theme) => updateSettings({ theme })} />
+        <Choice
+          label="Suara senar"
+          options={ONOFF}
+          value={settings.sound}
+          onChange={(sound) => {
+            updateSettings({ sound })
+            if (sound) ringString(2)
+          }}
+        />
+      </Block>
+
+      <Block title="Data" note="Semua data tinggal di browser ini. Cadangkan sebelum membersihkan riwayat browser.">
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => saveFile(`senar-cadangan-${formatDate(new Date(), 'yyyy-MM-dd')}.json`, JSON.stringify(exportData()), 'application/json')}>
+            Unduh cadangan
+          </Button>
+          <Button onClick={() => file.current.click()}>Pulihkan dari berkas</Button>
+          <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Berkas cadangan" onChange={pickFile} />
+        </div>
+        {importError && (
+          <p role="alert" className="text-fiesta">
+            {importError}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() =>
+              setAsk({
+                title: 'Muat ulang data contoh?',
+                body: 'Produk, pelanggan, transaksi, dan servis sekarang diganti dengan data contoh. Shift yang terbuka ikut ditutup.',
+                action: 'Muat data contoh',
+                run: () => {
+                  loadSample()
+                  navigate('/')
+                },
+              })
+            }
+          >
+            Muat data contoh
+          </Button>
+          <Button
+            variant="warn"
+            onClick={() =>
+              setAsk({
+                title: 'Kosongkan semua data?',
+                body: 'Semua produk, pelanggan, transaksi, servis, dan shift terhapus dan tidak bisa dikembalikan. Pengaturan toko tetap ada.',
+                action: 'Kosongkan data',
+                run: () => {
+                  clearData()
+                  navigate('/')
+                },
+              })
+            }
+          >
+            Kosongkan data
+          </Button>
+        </div>
+      </Block>
+
+      <p className="border-t border-line pt-6">
+        <Link to="/kredit-foto" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+          Lihat kredit dan lisensi foto
+        </Link>
+      </p>
+      {ask && <Confirm title={ask.title} body={ask.body} action={ask.action} onConfirm={ask.run} onClose={() => setAsk(null)} />}
+    </div>
+  )
+}
