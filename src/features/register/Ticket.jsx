@@ -16,6 +16,7 @@ import Strings from '../../components/Strings'
 import Vinyl from '../../components/Vinyl'
 import { rupiah } from '../../lib/format'
 import { cartTotals, lineGross, lineTotal } from '../../lib/pricing'
+import { stockOf, variantOf } from '../../lib/variants'
 import { useShop } from '../../store/useShop'
 import { useUi } from '../../store/useUi'
 import CustomerPicker from './CustomerPicker'
@@ -85,6 +86,7 @@ function Line({ line, maxQty }) {
             />
           </span>
           <span className="slim text-sm text-soft">{line.serial ? `SN ${line.serial}` : line.sku}</span>
+          {line.variantLabel && <span className="text-sm">{line.variantLabel}</span>}
         </button>
         <div className="shrink-0 text-right">
           <p className="font-semibold">{rupiah(net)}</p>
@@ -169,9 +171,10 @@ export default function Ticket({ onPay, className }) {
         ) : (
           <ul>
             <AnimatePresence initial={false}>
-              {cart.lines.map((l) => (
-                <Line key={l.key} line={l} maxQty={products.find((p) => p.id === l.productId)?.stock ?? 1} />
-              ))}
+              {cart.lines.map((l) => {
+                const p = products.find((x) => x.id === l.productId)
+                return <Line key={l.key} line={l} maxQty={p ? stockOf(p, variantOf(p, l.variantId)) : 1} />
+              })}
             </AnimatePresence>
           </ul>
         )}

@@ -48,8 +48,8 @@ export default function Products() {
   const download = () =>
     saveCsv(
       `produk-${formatDate(new Date(), 'yyyy-MM-dd')}.csv`,
-      ['SKU', 'Nama', 'Merek', 'Kategori', 'Harga jual', 'Harga modal', 'Stok', 'Batas stok', 'Nomor seri'],
-      rows.map((p) => [p.sku, p.name, p.brand, categoryLabel(p.category), p.price, p.cost, p.stock, p.minStock, (p.serials ?? []).join(' ')]),
+      ['SKU', 'Nama', 'Merek', 'Kategori', 'Harga jual', 'Diskon (%)', 'Harga modal', 'Stok', 'Batas stok', 'Nomor seri'],
+      rows.map((p) => [p.sku, p.name, p.brand, categoryLabel(p.category), p.price, p.discount ?? 0, p.cost, p.stock, p.minStock, (p.serials ?? []).join(' ')]),
     )
 
   return (
@@ -144,6 +144,7 @@ export default function Products() {
                   <span className="block font-semibold leading-snug">{p.name}</span>
                   <span className="slim text-sm text-soft">
                     {p.sku}, {categoryLabel(p.category)}
+                    {p.variants && `, ${p.variants.length} varian`}
                   </span>
                 </span>
                 {!canEdit && <span className="slim col-start-2 row-start-2 text-sm md:col-start-auto md:row-start-auto">{p.serials?.join(', ')}</span>}
@@ -151,7 +152,8 @@ export default function Products() {
                   <span className="font-semibold">{number(p.stock)}</span>
                   {low(p) && <Tag tone={p.stock === 0 ? 'act' : 'plain'}>{p.stock === 0 ? 'Habis' : 'Tipis'}</Tag>}
                 </span>
-                <span className="col-start-2 md:col-start-auto md:text-right">{p.price ? rupiah(p.price) : <Tag tone="act">Belum berharga</Tag>}</span>
+                <span className="col-start-2 md:col-start-auto md:text-right">{p.price ? rupiah(p.price) : <Tag tone="act">Belum berharga</Tag>}
+                  {p.price > 0 && p.discount > 0 && <span className="block text-sm font-semibold text-alert">Diskon {p.discount}%</span>}</span>
                 {canEdit && (
                   <>
                     <span className="hidden text-right text-soft md:block">{rupiah(p.cost)}</span>

@@ -18,10 +18,10 @@ const Overview = lazy(() => import('./pages/Overview'))
 const Products = lazy(() => import('./pages/Products'))
 const Sales = lazy(() => import('./pages/Sales'))
 const Orders = lazy(() => import('./pages/Orders'))
+const Promo = lazy(() => import('./pages/Promo'))
 const Accounts = lazy(() => import('./pages/Accounts'))
 const ProductPage = lazy(() => import('./pages/shop/ProductPage'))
 const Basket = lazy(() => import('./pages/shop/Basket'))
-const Checkout = lazy(() => import('./pages/shop/Checkout'))
 const MyOrders = lazy(() => import('./pages/shop/MyOrders'))
 const MyOrder = lazy(() => import('./pages/shop/MyOrder'))
 const Profile = lazy(() => import('./pages/shop/Profile'))
@@ -97,7 +97,7 @@ const router = createBrowserRouter([
       { index: true, element: <Shop /> },
       { path: 'barang/:id', element: <ProductPage /> },
       buyer('keranjang', <Basket />),
-      buyer('checkout', <Checkout />),
+      { path: 'checkout', element: <Navigate to="/toko/keranjang" replace /> },
       buyer('pesanan', <MyOrders />),
       buyer('pesanan/:no', <MyOrder />),
       buyer('akun', <Profile />),
@@ -117,6 +117,7 @@ const router = createBrowserRouter([
       staff('/pelanggan', <Customers />),
       staff('/laporan', <Reports />),
       staff('/shift', <Shift />),
+      staff('/promo', <Promo />),
       staff('/akun', <Accounts />),
       staff('/pengaturan', <Settings />),
     ],

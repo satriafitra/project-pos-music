@@ -8,8 +8,8 @@ const SIDES = [
     side: 'A',
     title: 'Di depan pembeli',
     tracks: [
-      { id: 'toko', title: 'Toko online', bg: 'bg-fern', text: 'Pembeli mencari gitar, menyaring merek dan harga, lalu checkout. Stoknya sama dengan yang ada di rak toko.', alt: 'Toko online dengan kategori gitar dan pencarian' },
-      { id: 'lacak', title: 'Lacak pesanan', bg: 'bg-amber', text: 'Dikemas, dikirim, lalu diterima. Selama paket belum berangkat, pembeli bisa membatalkan dan stoknya kembali sendiri.', alt: 'Halaman pesanan dengan status paket di sepanjang leher gitar' },
+      { id: 'toko', title: 'Toko online', bg: 'bg-fern', text: 'Pembeli mencari gitar, memilih warna dan versi, memakai voucher, lalu memesan. Stoknya sama dengan yang ada di rak toko.', alt: 'Toko online dengan kategori gitar dan pencarian' },
+      { id: 'lacak', title: 'Lacak pesanan', bg: 'bg-amber', text: 'Dikemas, dikirim, lalu sampai. Selama paket belum berangkat, pembeli bisa membatalkan dan stoknya kembali sendiri.', alt: 'Halaman pesanan dengan status paket di sepanjang leher gitar' },
       { id: 'kasir', title: 'Kasir', bg: 'bg-green', text: 'Cari dengan nama, SKU, atau pindai barcode. Gitar bernomor seri dijual per unit, jadi nota selalu tahu gitar yang mana.', alt: 'Layar kasir dengan katalog gitar dan nota berisi tiga barang' },
       { id: 'bayar', title: 'Pembayaran', bg: 'bg-rust', text: 'Tunai, QRIS, kartu, atau transfer, boleh dibagi beberapa cara. Pembeli yang belum lunas bisa titip DP mulai 20%.', alt: 'Jendela pembayaran dengan pilihan metode dan uang pas' },
       { id: 'servis', title: 'Servis', bg: 'bg-amber', text: 'Alat yang masuk meja kerja bergeser dari diterima sampai siap diambil. Ongkosnya ditagih lewat nota kasir yang sama.', alt: 'Papan servis dengan empat tahap pekerjaan' },

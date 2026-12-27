@@ -1,18 +1,20 @@
 import { motion } from 'motion/react'
 import clsx from 'clsx'
-import { ORDER_STAGES } from '../../lib/orders'
+import { TRACK_STAGES } from '../../lib/orders'
 import { friendlyDate } from '../../lib/format'
 
 /* Progress on a guitar neck: each stage is a fret, and the played note is where the parcel is now. */
 export default function OrderTrack({ order }) {
-  const at = ORDER_STAGES.findIndex((s) => s.id === order.status)
+  const waiting = order.status === 'baru'
+  const at = waiting ? 0 : TRACK_STAGES.findIndex((s) => s.id === order.status)
+  const placed = order.history.some((h) => h.status === 'baru')
   const when = (id) => order.history.find((h) => h.status === id)?.at
   if (at < 0) {
     return (
       <div className="rounded-ctl bg-sunken px-5 py-4">
         <p className="wide text-xl">Pesanan dibatalkan {order.cancel?.by === 'pembeli' ? 'pembeli' : 'toko'}</p>
         <p className="mt-1 text-soft">
-          {order.cancel && `${friendlyDate(order.cancel.at)}. Alasan: ${order.cancel.reason}.`} Stok barang sudah dikembalikan.
+          {order.cancel && `${friendlyDate(order.cancel.at)}. Alasan: ${order.cancel.reason}.`} {placed ? 'Stok barang sudah dikembalikan.' : 'Pesanan ini belum sempat dikirim ke toko.'}
         </p>
       </div>
     )
@@ -27,11 +29,11 @@ export default function OrderTrack({ order }) {
           aria-hidden="true"
           className="absolute left-0 top-1/2 h-[5px] w-full origin-left -translate-y-1/2 bg-amber"
           initial={{ scaleX: 0 }}
-          animate={{ scaleX: (at + 0.5) / ORDER_STAGES.length }}
+          animate={{ scaleX: (at + 0.5) / TRACK_STAGES.length }}
           transition={{ duration: 0.8, ease: [0.2, 0.8, 0.2, 1] }}
         />
-        <div aria-hidden="true" className="absolute inset-0 grid grid-cols-4">
-          {ORDER_STAGES.map((s, i) => (
+        <div aria-hidden="true" className="absolute inset-0 grid grid-cols-3">
+          {TRACK_STAGES.map((s, i) => (
             <span key={s.id} className="relative grid place-items-center border-r-[3px] border-cream/45 last:border-r-0">
               <motion.span
                 className={clsx('block rounded-full', i <= at ? 'bg-amber' : 'border-2 border-cream/60 bg-cocoa', i === at ? 'size-9 ring-[6px] ring-amber/30' : 'size-5')}
@@ -43,11 +45,11 @@ export default function OrderTrack({ order }) {
           ))}
         </div>
       </div>
-      <ol className="grid grid-cols-4 border-l-[7px] border-transparent py-3">
-        {ORDER_STAGES.map((s, i) => (
+      <ol className="grid grid-cols-3 border-l-[7px] border-transparent py-3">
+        {TRACK_STAGES.map((s, i) => (
           <li key={s.id} aria-current={i === at ? 'step' : undefined} className="px-1 text-center leading-tight">
             <span className={clsx('slim block text-[13px] sm:text-[15px]', i === at && 'font-bold')}>{s.short}</span>
-            <span className="slim block text-[12px] text-on-bar-soft sm:text-[13px]">{i <= at && when(s.id) ? friendlyDate(when(s.id)) : <span className="sr-only">belum</span>}</span>
+            <span className="slim block text-[12px] text-on-bar-soft sm:text-[13px]">{waiting && i === 0 ? 'Menunggu dicek kasir' : i <= at && when(s.id) ? friendlyDate(when(s.id)) : <span className="sr-only">belum</span>}</span>
           </li>
         ))}
       </ol>

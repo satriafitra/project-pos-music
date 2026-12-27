@@ -209,6 +209,7 @@ export function Tag({ tone = 'plain', children }) {
 // Every page opens on its own record sleeve: one palette colour, the stripes, and something from the shop floor.
 const SLEEVES = {
   '/pesanan': { bg: 'bg-amber text-coal', art: 'elektrik', at: '-right-6 bottom-1 h-32', rings: { '--r2': '#4e7145', '--r4': '#13341e' } },
+  '/promo': { bg: 'bg-rust text-white', art: 'akustik', at: '-right-4 bottom-2 h-30', rings: { '--r3': '#4e7145', '--r4': '#13341e' } },
   '/akun': { bg: 'bg-fern text-white', rings: {} },
   '/transaksi': { bg: 'bg-rust text-white', art: 'efek', at: 'right-16 -bottom-10 h-44', rings: { '--r3': '#8a2b13', '--r4': '#4a2c1a' } },
   '/servis': { bg: 'bg-amber text-coal', art: 'ampli', at: 'right-8 -bottom-1 h-32', rings: { '--r2': '#4e7145', '--r4': '#13341e' } },

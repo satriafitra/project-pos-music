@@ -18,6 +18,7 @@ import {
   UserGearIcon,
   UsersIcon,
   VaultIcon,
+  TicketIcon,
   WrenchIcon,
   PianoKeysIcon,
 } from '@phosphor-icons/react'
@@ -56,6 +57,7 @@ const GROUPS = [
     label: 'Toko',
     items: [
       { to: '/produk', label: 'Produk', icon: GuitarIcon },
+      { to: '/promo', label: 'Promo', icon: TicketIcon },
       { to: '/pelanggan', label: 'Pelanggan', icon: UsersIcon },
       { to: '/toko', label: 'Toko online', icon: StorefrontIcon },
     ],

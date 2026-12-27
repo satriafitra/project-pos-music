@@ -1,4 +1,6 @@
 import { addDays, format, setHours, setMinutes, startOfDay, subDays, subMinutes } from 'date-fns'
+import { buildReviews, buildVouchers, withShopInfo } from './catalog'
+import { variantLabel } from '../lib/variants'
 
 /* Sample data for trying the app. Prices, stock, people, and sales are invented; only the photos and model names are real. */
 
@@ -79,6 +81,14 @@ function weighted(rnd, entries) {
   return entries[0][0]
 }
 
+/* p12 only hangs on the landing page. In the shop that colour is a variant of p05, also in past sales. */
+const SHOP_PRODUCTS = SAMPLE_PRODUCTS.filter((p) => p.id !== 'p12').map(withShopInfo)
+function named(sample) {
+  const p = SHOP_PRODUCTS.find((x) => x.id === (sample.id === 'p12' ? 'p05' : sample.id))
+  const variant = p.variants?.find((v) => v.photo === sample.photo) ?? p.variants?.[0] ?? null
+  return { productId: p.id, name: p.name, sku: p.sku, photo: sample.photo, variantId: variant?.id ?? null, variantLabel: variantLabel(variant) }
+}
+
 function buildSales(customers) {
   const rnd = random(1954)
   const now = new Date()
@@ -97,14 +107,11 @@ function buildSales(customers) {
         const category = weighted(rnd, Object.entries(CATEGORY_WEIGHT))
         const pool = SAMPLE_PRODUCTS.filter((p) => p.category === category)
         const p = pool[Math.floor(rnd() ** 1.4 * pool.length)]
-        if (lines.some((l) => l.productId === p.id)) continue
+        if (lines.some((l) => l.productId === named(p).productId)) continue
         lines.push({
           key: `${back}-${n}-${lines.length}`,
-          productId: p.id,
+          ...named(p),
           category,
-          name: p.name,
-          sku: p.sku,
-          photo: p.photo,
           price: p.price,
           cost: p.cost,
           serial: p.serials ? `CTH-JUAL-${String(back).padStart(2, '0')}${n}${lines.length}` : null,
@@ -194,7 +201,7 @@ export function buildOnline() {
     const at = ago(hours[0])
     const lines = items.map(([id, qty], n) => {
       const p = SAMPLE_PRODUCTS.find((x) => x.id === id)
-      return { key: `o${i}-${n}`, productId: id, category: p.category, name: p.name, sku: p.sku, photo: p.photo, price: p.price, cost: p.cost, serial: p.serials ? `CTH-ON-${i}${n}` : null, qty, disc: { type: 'rp', value: 0 } }
+      return { key: `o${i}-${n}`, ...named(p), category: p.category, price: p.price, cost: p.cost, serial: p.serials ? `CTH-ON-${i}${n}` : null, qty, disc: { type: 'rp', value: 0 } }
     })
     const goods = lines.reduce((t, l) => t + l.price * l.qty, 0)
     const [label, eta, fee] = fees[ship]
@@ -232,5 +239,6 @@ export function buildSample() {
   }))
   const online = buildOnline()
   const sales = [...online.sales, ...buildSales(customers)].sort((a, b) => (a.at < b.at ? 1 : -1))
-  return { products: SAMPLE_PRODUCTS, customers, sales, orders: online.orders, jobs: buildJobs(), isSample: true }
+  const products = SHOP_PRODUCTS.map((p) => ({ ...p }))
+  return { products, customers, sales, orders: online.orders, vouchers: buildVouchers(), reviews: buildReviews(products, sales), jobs: buildJobs(), isSample: true }
 }

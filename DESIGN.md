@@ -46,10 +46,14 @@ Bentuk khas halaman ini: gelombang tiga warna di batas bagian (`Wave`), tombol y
 ## Tiga role, tiga tampilan
 
 - **Masuk:** tiap akun contoh adalah sampul piringan hitam. Yang dipilih tegak dan piringannya keluar. Sampul hilang sendiri kalau password contohnya sudah diganti.
-- **Pembeli:** tanpa sidebar. Kolom cari jadi pusat header, menunya empat, dan di ponsel pindah ke bawah. Kartu barang memakai bentuk lengkung yang sama dengan katalog kasir.
+- **Pembeli:** tanpa sidebar. Kolom cari jadi pusat header, menunya empat, dan di ponsel pindah ke bawah. Kartu barang rapat seperti lokapasar: foto kotak, harga paling menonjol, lalu harga lama, voucher, rating, dan jumlah terjual.
 - **Kasir:** sidebar hanya berisi pekerjaan harian. Pesanan baru berbunyi dan muncul sebagai angka di menu.
 - **Penjual:** pantauan di urutan pertama. Dashboard dibuka dengan status pesanan, lalu aktivitas dan laci, baru omzet.
-- **Status pesanan** digambar sebagai leher gitar: empat fret untuk empat tahap, dan nada yang ditekan adalah posisi paket. Warna status sama di semua role: amber menunggu, cocoa dikemas, rust dikirim, fern diterima. Tulisannya selalu ikut, jadi arti tidak bergantung pada warna.
+- **Status pesanan** digambar sebagai leher gitar: tiga fret untuk Dikemas, Dikirim, dan Sampai, dan nada yang ditekan adalah posisi paket. Warna status sama di semua role: amber menunggu, cocoa dikemas, rust dikirim, fern sampai. Tulisannya selalu ikut, jadi arti tidak bergantung pada warna.
+- **Stiker diskon** adalah stiker bergerigi khas sampul piringan hitam, miring di sudut kiri atas foto. Hanya muncul kalau admin memang memasang diskon, dan angkanya sama dengan yang dipotong.
+- **Voucher** digambar sebagai karcis konser dengan takikan dan garis sobek. Warna menandai jenisnya: amber persen, fern rupiah, rust ongkir. Yang tidak bisa dipakai menjadi pucat dan menyebut alasannya.
+- **Pilihan warna** selalu memakai contoh warna dan namanya. Kalau foto menampilkan warna lain, halaman detail mengatakannya.
+- **Sebelum memesan** hanya ada satu tombol berwarna penuh, Pesan sekarang. Batalkan pesanan berupa garis di bawahnya.
 - **Barang tanpa foto** memakai label bergaris dengan namanya, tidak pernah foto barang lain.
 
 ## Layar buka kasir

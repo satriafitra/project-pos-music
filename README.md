@@ -15,9 +15,9 @@ Buka alamat yang muncul di terminal, tekan Masuk, lalu pilih salah satu akun con
 
 | Role | Username | Password | Yang bisa dibuka |
 |---|---|---|---|
-| Penjual (admin) | `admin` | `admin123` | Semua menu, termasuk dashboard pemantauan, laporan, akun, dan pengaturan |
+| Penjual (admin) | `admin` | `admin123` | Semua menu, termasuk dashboard pemantauan, promo, laporan, akun, dan pengaturan |
 | Kasir | `kasir` | `kasir123` | Kasir, pesanan online, transaksi, servis, stok produk tanpa harga modal, pelanggan, shift |
-| Pembeli (pengguna) | `pengguna` | `pengguna123` | Toko online, keranjang, checkout, pesanan sendiri, akun sendiri |
+| Pembeli (pengguna) | `pengguna` | `pengguna123` | Toko online, voucher, keranjang, pesanan dan ulasan sendiri, akun sendiri |
 
 Ganti password contoh lewat menu Akun sebelum dipakai. Hak akses tiap role ada di satu tabel, `src/lib/access.js`, yang dibaca oleh menu, alamat halaman, dan store.
 
@@ -25,12 +25,20 @@ Untuk mencoba alur pembeli dan kasir bersamaan, buka dua tab di browser yang sam
 
 ## Alur pesanan online
 
-1. Pembeli checkout. Stok langsung dipesan, status Menunggu konfirmasi.
-2. Kasir mencocokkan pembayaran, lalu Dikemas. Pesanan yang dibayar di depan tercatat sebagai nota.
-3. Kasir mengisi nomor resi, lalu Dikirim.
-4. Pembeli menekan Pesanan diterima. Pesanan COD baru tercatat sebagai nota di tahap ini.
+1. Pembeli memilih warna dan versi, lalu menekan Beli sekarang atau Checkout. Pesanan terbuka di Pesanan saya dengan status Belum dipesan. Stok belum dipesan dan kasir belum melihatnya.
+2. Di halaman itu pembeli memeriksa rincian harga, alamat, pengiriman, metode bayar, dan voucher. Pesan sekarang mengirim pesanan ke toko dan memesan stoknya. Batalkan pesanan memindahkannya ke tab Dibatalkan.
+3. Kasir mencocokkan pembayaran, lalu Dikemas. Pesanan yang dibayar di depan tercatat sebagai nota.
+4. Kasir mengisi nomor resi, lalu Dikirim.
+5. Pembeli menekan Barang sudah sampai, lalu bisa memberi bintang dan ulasan. Pesanan COD baru tercatat sebagai nota di tahap ini.
 
-Pembeli bisa membatalkan sampai paket dikirim. Setelah itu hanya toko yang bisa membatalkan, misalnya paket kembali. Pembatalan mengembalikan stok dan menandai notanya sebagai retur.
+Pembeli bisa membatalkan sampai paket dikirim. Setelah itu hanya toko yang bisa membatalkan, misalnya paket kembali. Pembatalan mengembalikan stok dan menandai notanya sebagai retur. Voucher yang terpakai juga kembali.
+
+## Diskon, voucher, dan varian
+
+- **Diskon barang** diatur admin per barang atau sekaligus lewat menu Promo. Berlaku di toko online dan di kasir. Kalau harga jadinya di bawah modal, halaman itu memberi peringatan.
+- **Voucher** dibuat admin di menu yang sama: persen, rupiah, atau potongan ongkir, dengan potongan maksimal, belanja minimal, cakupan (semua, satu kategori, satu barang), jumlah, batas per pembeli, dan masa berlaku. Voucher hanya untuk pesanan online, satu per pesanan. Jumlah terpakai dihitung dari pesanan yang tidak batal.
+- **Varian** (warna, versi, tambahan harga) diisi di form produk. Barang bernomor seri mencatat varian per unit, barang lain mencatat stok per varian.
+- **Jumlah terjual** dihitung dari transaksi. **Rating** berasal dari ulasan pembeli yang pesanannya sudah sampai. Ulasan bawaan diberi tanda Ulasan contoh.
 
 ## Isi aplikasi
 
@@ -38,14 +46,15 @@ Pembeli bisa membatalkan sampai paket dikirim. Setelah itu hanya toko yang bisa 
 |---|---|
 | Halaman depan (`/`) | Landing page: dinding gitar yang bisa diketuk, isi aplikasi, hitung nota, jam ramai, dan batasan template |
 | Masuk dan daftar (`/masuk`, `/daftar`) | Login tiga role, daftar akun pembeli |
-| Toko online (`/toko`) | Cari, kategori, merek, harga, stok, detail barang, keranjang, checkout, lacak dan batalkan pesanan |
+| Toko online (`/toko`) | Kartu barang dengan diskon, rating, dan jumlah terjual, detail dengan varian, keranjang, voucher, lacak, batalkan, dan ulas pesanan |
 | Buka kasir (`/buka-kasir`) | Mulai shift dengan nama kasir dan kas awal laci |
 | Pesanan | Antrean pesanan online per status, cek pembayaran, nomor resi, pembatalan |
 | Kasir | Katalog, cari atau pindai SKU dan nomor seri, potongan, pelanggan, tahan nota, tukar tambah |
 | Pembayaran | Tunai, QRIS, kartu, transfer, bayar terbagi, DP, dan struk siap cetak |
 | Transaksi | Riwayat, cetak ulang, pelunasan DP, retur per barang, ekspor CSV |
 | Servis | Papan pekerjaan 4 tahap, tagihan servis masuk ke nota kasir |
-| Produk | Stok per jumlah atau per nomor seri, harga modal, batas stok, ekspor CSV |
+| Promo | Buat dan atur voucher, pasang diskon per barang atau sekaligus (khusus admin) |
+| Produk | Varian warna dan versi, stok per jumlah atau per nomor seri, harga modal, batas stok, ekspor CSV |
 | Pelanggan | Alat yang dibeli, riwayat servis, nota |
 | Dashboard | Pantauan pesanan online, laci kasir, omzet toko dan online, aktivitas tiap role, hal yang perlu ditindak, grafik fretboard jam ramai |
 | Laporan | Omzet harian, laba kotor, kategori, metode bayar, ekspor CSV |

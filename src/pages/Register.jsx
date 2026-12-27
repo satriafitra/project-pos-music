@@ -15,6 +15,7 @@ import SerialPicker from '../features/register/SerialPicker'
 import { CATEGORIES } from '../data/categories'
 import { rupiah } from '../lib/format'
 import { cartTotals } from '../lib/pricing'
+import { cheapest, listPrice, netPrice } from '../lib/variants'
 import { useCan } from '../store/useAccount'
 import { useShop } from '../store/useShop'
 import { useUi } from '../store/useUi'
@@ -27,6 +28,24 @@ function stockNote(p, inCart) {
   if (left === 0) return 'Semua di nota'
   if (left <= p.minStock) return `Sisa ${left}`
   return `Stok ${left}`
+}
+
+/* What the buyer pays now, with the old price beside it when the seller has set a discount. */
+function Price({ product, className }) {
+  const from = cheapest(product)
+  const price = netPrice(product, from)
+  const list = listPrice(product, from)
+  return (
+    <>
+      <span className={className}>{rupiah(price)}</span>
+      {price < list && (
+        <>
+          {' '}
+          <s className="slim text-[13px] text-soft">{rupiah(list)}</s>
+        </>
+      )}
+    </>
+  )
 }
 
 function PhotoTile({ product, inCart, onAdd }) {
@@ -56,6 +75,7 @@ function PhotoTile({ product, inCart, onAdd }) {
               <PlusIcon weight="bold" size={18} />
             </span>
           )}
+          {product.discount > 0 && <span className="absolute left-0 top-0 rounded-full bg-rust px-2.5 py-0.5 text-sm font-bold text-white ring-4 ring-panel">-{product.discount}%</span>}
           {inCart > 0 && (
             <motion.span
               key={inCart}
@@ -70,9 +90,9 @@ function PhotoTile({ product, inCart, onAdd }) {
         </span>
         <span className="mt-3 block px-1.5 text-sm text-soft">{product.brand}</span>
         <span className="block px-1.5 font-semibold leading-snug">{product.name}</span>
-        <span className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 px-1.5 pt-2">
-          <span className="wide text-[19px]">{rupiah(product.price)}</span>
-          <span className={clsx('slim text-sm', product.stock - inCart <= product.minStock ? 'font-semibold text-ink' : 'text-soft')}>
+        <span className="mt-auto grid grid-cols-[1fr_auto] items-baseline gap-x-2 px-1.5 pt-2">
+          <Price product={product} className="wide col-span-2 text-[19px]" />
+          <span className={clsx('slim col-start-1 row-start-2 text-sm', product.stock - inCart <= product.minStock ? 'font-semibold text-ink' : 'text-soft')}>
             {stockNote(product, inCart)}
           </span>
         </span>
@@ -97,7 +117,7 @@ function QuickPick({ product, inCart, onAdd }) {
         <span className="min-w-0">
           <span className="block font-semibold leading-tight">{product.name}</span>
           <span className="text-sm">
-            <span className="font-bold">{rupiah(product.price)}</span>{' '}
+            <Price product={product} className="font-bold" />{' '}
             <span className="slim text-soft">
               {stockNote(product, inCart)}
               {inCart > 0 && <span className="sr-only">, {inCart} di nota</span>}
@@ -160,8 +180,8 @@ export default function Register() {
   const pictured = found.filter((p) => p.category !== 'aksesori')
   const quick = found.filter((p) => p.category === 'aksesori')
 
-  const commit = (product, serial) => {
-    if (!addProductToCart(product, serial)) {
+  const commit = (product, serial, variantId) => {
+    if (!addProductToCart(product, serial, variantId)) {
       toast(`${product.name} tidak bisa ditambah, stoknya sudah habis atau ada di nota.`)
       return
     }
@@ -176,6 +196,7 @@ export default function Register() {
       if (free.length > 1) return setPicking(product)
       return commit(product, free[0])
     }
+    if (product.variants?.length > 1) return setPicking(product)
     commit(product)
   }
 
@@ -308,7 +329,7 @@ export default function Register() {
           <Ticket className="-mx-5 -my-5 min-h-[calc(100%+2.5rem)]" onPay={() => setPaying(true)} />
         </Dialog>
       )}
-      {picking && <SerialPicker product={picking} onPick={(sn) => commit(picking, sn)} onClose={() => setPicking(null)} />}
+      {picking && <SerialPicker product={picking} onPick={(sn, variantId) => commit(picking, sn, variantId)} onClose={() => setPicking(null)} />}
       {paying && (
         <PayDialog
           due={totals.due}

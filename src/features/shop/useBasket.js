@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { CATEGORIES } from '../../data/categories'
 import { can } from '../../lib/access'
 import { freeStock } from '../../lib/orders'
+import { netPrice, listPrice, variantLabel, variantOf } from '../../lib/variants'
 import { useAccount } from '../../store/useAccount'
 import { useShop } from '../../store/useShop'
 import { useUi } from '../../store/useUi'
@@ -17,9 +18,11 @@ export function useBasket() {
   const cart = useShop((s) => s.cart)
   const held = useShop((s) => s.held)
   return useMemo(() => {
-    const items = basket.flatMap(({ productId, qty }) => {
+    const items = basket.flatMap(({ productId, variantId, qty }) => {
       const product = products.find((p) => p.id === productId)
-      return product ? [{ product, qty, free: product.price ? freeStock({ cart, held }, product) : 0 }] : []
+      if (!product) return []
+      const variant = variantOf(product, variantId)
+      return [{ key: `${productId}-${variant?.id ?? ''}`, product, variant, qty, price: netPrice(product, variant), list: listPrice(product, variant), free: product.price ? freeStock({ cart, held }, product, variant) : 0 }]
     })
     return { items, count: items.reduce((s, i) => s + i.qty, 0) }
   }, [basket, products, cart, held])
@@ -32,22 +35,35 @@ export function useAddToBasket() {
   const { toast, fly, ringString } = useUi()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
-  return (product, { qty = 1, img } = {}) => {
+  return (product, { variant = null, qty = 1, img } = {}) => {
     if (!can(account, 'belanja')) {
       navigate('/masuk', { state: { from: pathname + search, why: 'Masuk dulu supaya keranjangnya tersimpan.' } })
       return false
     }
     const state = useShop.getState()
-    const had = state.baskets[account.id]?.find((i) => i.productId === product.id)?.qty ?? 0
-    const free = freeStock(state, product)
+    const had = state.baskets[account.id]?.find((i) => i.productId === product.id && (variantOf(product, i.variantId)?.id ?? null) === (variant?.id ?? null))?.qty ?? 0
+    const free = freeStock(state, product, variant)
+    const name = [product.name, variantLabel(variant)].filter(Boolean).join(', ')
     if (had + qty > free) {
-      toast(free === 0 ? `${product.name} sudah habis.` : `Stok ${product.name} hanya ${free}, dan ${had} sudah di keranjang.`)
+      toast(free === 0 ? `${name} sudah habis.` : `Stok ${name} hanya ${free}, dan ${had} sudah di keranjang.`)
       return false
     }
-    setBasket(product.id, had + qty)
+    setBasket(product.id, variant?.id ?? null, had + qty)
     ringString(CATEGORIES.findIndex((c) => c.id === product.category))
     fly(img)
-    toast(`${product.name} masuk keranjang.`)
+    toast(`${name} masuk keranjang.`)
     return true
+  }
+}
+
+/* Checkout goes straight to the order in "Pesanan saya", where the buyer confirms or cancels it. */
+export function useStartOrder() {
+  const account = useAccount()
+  const startOrder = useShop((s) => s.startOrder)
+  const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  return (items) => {
+    if (!can(account, 'belanja')) return navigate('/masuk', { state: { from: pathname + search, why: 'Masuk dulu supaya pesanannya tersimpan di akun Anda.' } })
+    navigate(`/toko/pesanan/${startOrder(items).no}`)
   }
 }

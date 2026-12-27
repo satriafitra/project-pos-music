@@ -30,6 +30,7 @@ export default function Receipt({ sale, className = '' }) {
           return (
             <li key={l.key}>
               <p className="font-semibold">{l.name}</p>
+              {l.variantLabel && <p>{l.variantLabel}</p>}
               {l.serial && <p>SN {l.serial}</p>}
               <Row label={`${l.qty} x ${rupiah(l.price)}`} value={rupiah(lineGross(l))} />
               {disc > 0 && <Row label="Potongan" value={`-${rupiah(disc)}`} />}
@@ -38,7 +39,7 @@ export default function Receipt({ sale, className = '' }) {
         })}
       </ul>
       <hr className="my-3 border-dashed border-black/40" />
-      {sale.gross - sale.discount !== sale.subtotal && <Row label="Potongan nota" value={`-${rupiah(sale.subtotal - (sale.gross - sale.discount))}`} />}
+      {sale.gross - sale.discount !== sale.subtotal && <Row label={sale.voucher ? `Voucher ${sale.voucher}` : 'Potongan nota'} value={`-${rupiah(sale.subtotal - (sale.gross - sale.discount))}`} />}
       <Row label={`${sale.taxIncluded ? 'Termasuk PPN' : 'PPN'} ${sale.ppn}%`} value={rupiah(sale.tax)} />
       {sale.shipping > 0 && <Row label="Ongkos kirim" value={rupiah(sale.shipping)} />}
       <Row label="Total" value={rupiah(sale.total + (sale.shipping ?? 0))} strong />

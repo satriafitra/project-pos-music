@@ -104,7 +104,7 @@ export default function Accounts() {
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((a) => {
-            const bought = orders.filter((o) => o.accountId === a.id).length
+            const bought = orders.filter((o) => o.accountId === a.id && o.status !== 'draf').length
             return (
               <li key={a.id}>
                 <button

@@ -8,6 +8,7 @@ import Money from '../../components/Money'
 import { formatDate, friendlyDate, rupiah } from '../../lib/format'
 import { ORDER_STATUSES } from '../../lib/orders'
 import { shiftCash } from '../../lib/pricing'
+import { usesOf, voucherState } from '../../lib/vouchers'
 import { revenueOf, salesBetween } from '../../lib/reports'
 import { ROLE_IDS, ROLES, roleLabel } from '../../lib/access'
 import { useShop } from '../../store/useShop'
@@ -82,6 +83,41 @@ function Channels() {
           </div>
         ))}
       </div>
+    </section>
+  )
+}
+
+/* Running vouchers, how far each one is used, and what the promotions have cost so far. */
+function Promos() {
+  const orders = useShop((s) => s.orders)
+  const vouchers = useShop((s) => s.vouchers)
+  const discounted = useShop((s) => s.products.filter((p) => p.price > 0 && p.discount > 0).length)
+  const live = vouchers.filter((v) => voucherState(v, orders) === 'aktif')
+  const given = orders.filter((o) => o.voucher && o.status !== 'dibatalkan').reduce((t, o) => t + o.voucher.cut + o.voucher.shipCut, 0)
+  return (
+    <section aria-labelledby="promo-kini" className={CARD}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="promo-kini" className="wide text-2xl">
+          Promo berjalan
+        </h2>
+        <Link to="/promo" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+          Atur promo
+        </Link>
+      </div>
+      <p>
+        {discounted} barang sedang diskon. Voucher sudah memotong {rupiah(given)}.
+      </p>
+      <ul className="mt-3">
+        {live.slice(0, 4).map((v) => (
+          <li key={v.id} className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-b-0">
+            <span className="font-semibold">{v.code}</span>
+            <span className="text-soft">
+              {usesOf(v, orders)} dari {v.quota} terpakai
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!live.length && <p className="mt-2 text-soft">Tidak ada voucher yang aktif.</p>}
     </section>
   )
 }
@@ -175,7 +211,10 @@ export default function Monitor() {
     <div className="mb-6 space-y-6">
       <Pipeline />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <Activity />
+        <div className="space-y-6">
+          <Activity />
+          <Promos />
+        </div>
         <div className="space-y-6">
           <Drawer />
           <Channels />

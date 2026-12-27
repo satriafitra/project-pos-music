@@ -19,6 +19,7 @@ export const PERMISSIONS = [
   { id: 'pelanggan', label: 'Data pelanggan', roles: STAFF },
   { id: 'produk', label: 'Melihat produk dan stok', roles: STAFF },
   { id: 'produk.ubah', label: 'Mengubah produk, harga, dan modal', roles: ALL },
+  { id: 'promo', label: 'Voucher dan diskon barang', roles: ALL },
   { id: 'akun', label: 'Mengelola akun dan role', roles: ALL },
   { id: 'atur', label: 'Pengaturan toko dan data', roles: ALL },
   { id: 'belanja', label: 'Belanja dan melacak pesanan sendiri', roles: ['admin', 'pengguna'] },
@@ -39,6 +40,7 @@ export const PAGES = {
   '/servis': 'servis',
   '/produk': 'produk',
   '/pelanggan': 'pelanggan',
+  '/promo': 'promo',
   '/akun': 'akun',
   '/pengaturan': 'atur',
 }

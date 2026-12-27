@@ -16,12 +16,13 @@ export default function CancelDialog({ order, by, onClose }) {
   const [detail, setDetail] = useState('')
   const [error, setError] = useState('')
   const paid = Boolean(order.saleNo)
+  const draft = order.status === 'draf'
 
   const submit = (close) => {
     const text = reason === OTHER ? detail.trim() : reason
     if (!text) return setError(reason ? 'Tulis alasannya.' : 'Pilih satu alasan.')
     const ok = cancelOrder(order.id, text)
-    toast(ok ? `${order.no} dibatalkan. Stok barang kembali.` : `${order.no} sudah berubah status, jadi tidak bisa dibatalkan.`)
+    toast(ok ? `${order.no} dibatalkan.${draft ? '' : ' Stok barang kembali.'}` : `${order.no} sudah berubah status, jadi tidak bisa dibatalkan.`)
     close()
   }
   return (

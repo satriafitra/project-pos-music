@@ -5,8 +5,10 @@ import Photo from '../../components/Photo'
 import { CATEGORIES } from '../../data/categories'
 import { PHOTOS } from '../../data/photos'
 import { rupiah } from '../../lib/format'
+import { netPrice, variantLabel, variantOfUnit } from '../../lib/variants'
 import { useShop } from '../../store/useShop'
 import { useUi } from '../../store/useUi'
+import Variants from './Variants'
 
 const TRACK = [
   { id: 'jumlah', label: 'Per jumlah' },
@@ -20,8 +22,10 @@ export default function ProductForm({ product, onClose }) {
   const inCart = useShop((s) => s.cart.lines.some((l) => l.productId === product.id))
   const toast = useUi((s) => s.toast)
   const [form, setForm] = useState({
-    sku: '', name: '', brand: '', category: 'elektrik', price: 0, cost: 0, stock: 0, minStock: 1, serials: null, photo: null, ...product,
+    sku: '', name: '', brand: '', category: 'elektrik', price: 0, cost: 0, stock: 0, minStock: 1, serials: null, photo: null, discount: 0, about: '', variants: null, unitOf: {}, ...product,
   })
+  // One fact per line, "Bodi: Alder", which is quicker to fill in than two columns of fields.
+  const [facts, setFacts] = useState((product.detail ?? (product.specs ?? []).map((x) => [x, ''])).map(([k, v]) => (v ? `${k}: ${v}` : k)).join('\n'))
   const [sn, setSn] = useState('')
   const [errors, setErrors] = useState({})
   const [removing, setRemoving] = useState(false)
@@ -45,9 +49,15 @@ export default function ProductForm({ product, onClose }) {
     if (!form.sku.trim()) next.sku = 'SKU wajib diisi, dipakai saat memindai barcode.'
     else if (products.some((p) => p.id !== form.id && p.sku.toLowerCase() === form.sku.trim().toLowerCase())) next.sku = 'SKU ini sudah dipakai produk lain.'
     if (form.price && form.price < form.cost) next.price = `Harga jual di bawah modal ${rupiah(form.cost)}.`
+    if (form.variants?.some((v) => !variantLabel(v).trim())) next.variants = 'Isi warna atau versi di setiap varian.'
+    else if (form.variants && new Set(form.variants.map((v) => variantLabel(v).trim().toLowerCase())).size < form.variants.length) next.variants = 'Ada dua varian dengan warna dan versi yang sama.'
     setErrors(next)
     if (Object.keys(next).length) return
-    saveProduct({ ...form, name: form.name.trim(), sku: form.sku.trim() })
+    const detail = facts.split('\n').map((x) => x.trim()).filter(Boolean).map((x) => {
+      const at = x.indexOf(':')
+      return at > 0 ? [x.slice(0, at).trim(), x.slice(at + 1).trim()] : ['Lainnya', x]
+    })
+    saveProduct({ ...form, about: form.about.trim(), detail, specs: detail.map(([, v]) => v), name: form.name.trim(), sku: form.sku.trim() })
     toast(`${form.name.trim()} tersimpan.`)
     close()
   }
@@ -132,7 +142,18 @@ export default function ProductForm({ product, onClose }) {
             <Field label="Harga jual" error={errors.price} hint="Kosong berarti belum tampil di kasir">
               {(p) => <MoneyInput {...p} value={form.price} onChange={(price) => put({ price })} />}
             </Field>
+            <Field label="Diskon (%)" hint={form.discount && form.price ? `Pembeli bayar ${rupiah(netPrice(form, null))}` : 'Berlaku di toko online dan di kasir'}>
+              {(p) => <input {...p} inputMode="numeric" className="field" placeholder="0" value={form.discount || ''} onChange={(e) => put({ discount: Math.min(90, Number(e.target.value.replace(/\D/g, '')) || 0) })} />}
+            </Field>
+            <Field label="Deskripsi untuk pembeli" className="sm:col-span-2">
+              {(p) => <textarea {...p} className="field min-h-24! py-2" maxLength={600} value={form.about} onChange={(e) => put({ about: e.target.value })} />}
+            </Field>
+            <Field label="Spesifikasi, satu per baris" hint="Contoh: Bodi: Alder" className="sm:col-span-2">
+              {(p) => <textarea {...p} className="field min-h-24! py-2" value={facts} onChange={(e) => setFacts(e.target.value)} />}
+            </Field>
           </div>
+
+          <Variants form={form} put={put} error={errors.variants} />
 
           <div className="mt-6 border-t border-line pt-5">
             <p className="mb-2 text-sm font-semibold">Cara menghitung stok</p>
@@ -168,8 +189,17 @@ export default function ProductForm({ product, onClose }) {
                 </Field>
                 <ul className="mt-3 divide-y divide-line">
                   {form.serials.map((s) => (
-                    <li key={s} className="flex items-center justify-between">
-                      <span className="slim [overflow-wrap:anywhere]">SN {s}</span>
+                    <li key={s} className="flex flex-wrap items-center justify-between gap-x-3">
+                      <span className="slim min-w-0 flex-1 [overflow-wrap:anywhere]">SN {s}</span>
+                      {form.variants && (
+                        <select aria-label={`Varian nomor seri ${s}`} className="field w-52!" value={variantOfUnit(form, s)?.id} onChange={(e) => put({ unitOf: { ...form.unitOf, [s]: e.target.value } })}>
+                          {form.variants.map((v, i) => (
+                            <option key={v.id} value={v.id}>
+                              {variantLabel(v) || `Varian ${i + 1}`}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <IconButton label={`Hapus nomor seri ${s}`} icon={TrashIcon} size={18} onClick={() => put({ serials: form.serials.filter((x) => x !== s) })} />
                     </li>
                   ))}
@@ -177,7 +207,7 @@ export default function ProductForm({ product, onClose }) {
                 {form.serials.length === 0 && <p className="mt-2 text-soft">Belum ada unit. Stok dihitung dari jumlah nomor seri.</p>}
               </div>
             ) : (
-              <Field label="Jumlah stok" className="mt-4 max-w-48">
+              form.variants ? <p className="mt-3 text-soft">Stok dihitung dari jumlah tiap varian: {form.variants.reduce((t, v) => t + (v.stock || 0), 0)}.</p> : <Field label="Jumlah stok" className="mt-4 max-w-48">
                 {(p) => (
                   <input {...p} inputMode="numeric" className="field" value={form.stock} onChange={(e) => put({ stock: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
                 )}

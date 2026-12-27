@@ -21,7 +21,7 @@ const TILES = {
   diterima: 'bg-fern text-white',
   dibatalkan: 'bg-sienna text-cream',
 }
-const ACTIONS = { baru: 'Cek dan kemas', dikemas: 'Kirim paket', dikirim: 'Tandai diterima' }
+const ACTIONS = { baru: 'Cek dan kemas', dikemas: 'Kirim paket', dikirim: 'Tandai sampai' }
 
 const payNote = (o) => {
   if (o.payment === 'cod') return o.status === 'diterima' ? 'COD, sudah dibayar' : 'COD, belum dibayar'
@@ -117,7 +117,7 @@ function OrderPanel({ order, onClose }) {
             )}
           </Field>
         )}
-        {order.status === 'dikirim' && !prepaid && <p className="rounded-ctl bg-sunken px-4 py-3">Tandai diterima setelah kurir menerima {rupiah(order.total)}. Uangnya dicatat sebagai COD, tidak masuk hitungan laci.</p>}
+        {order.status === 'dikirim' && !prepaid && <p className="rounded-ctl bg-sunken px-4 py-3">Tandai sampai setelah kurir menerima {rupiah(order.total)}. Uangnya dicatat sebagai COD, tidak masuk hitungan laci.</p>}
         <section aria-labelledby="penerima">
           <h3 id="penerima" className="wide text-xl">
             Penerima
@@ -147,14 +147,15 @@ function OrderPanel({ order, onClose }) {
 }
 
 export default function Orders() {
-  const orders = useShop((s) => s.orders)
+  const all = useShop((s) => s.orders)
+  const orders = all.filter((o) => o.status !== 'draf')
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const status = params.get('status') ?? ''
   const open = orders.find((o) => o.no === params.get('no'))
   const q = query.trim().toLowerCase()
   const rows = orders.filter(
-    (o) => (!status || o.status === status) && (!q || `${o.no} ${o.address.name} ${o.resi} ${o.lines.map((l) => `${l.name} ${l.serial ?? ''}`).join(' ')}`.toLowerCase().includes(q)),
+    (o) => (!status || o.status === status) && (!q || `${o.no} ${o.address.name} ${o.resi} ${o.lines.map((l) => `${l.name} ${l.variantLabel ?? ''} ${l.serial ?? ''}`).join(' ')}`.toLowerCase().includes(q)),
   )
   const change = (patch) => setParams(Object.fromEntries(Object.entries({ status, ...patch }).filter(([, v]) => v)))
   const waiting = orders.filter((o) => o.status === 'baru').length
@@ -189,7 +190,7 @@ export default function Orders() {
       </div>
 
       {rows.length === 0 ? (
-        <Empty title={orders.length ? 'Tidak ada pesanan di saringan ini' : 'Belum ada pesanan online'} body={orders.length ? 'Pilih status lain atau kosongkan pencarian.' : 'Pesanan pembeli muncul di sini begitu mereka selesai checkout.'}>
+        <Empty title={orders.length ? 'Tidak ada pesanan di saringan ini' : 'Belum ada pesanan online'} body={orders.length ? 'Pilih status lain atau kosongkan pencarian.' : 'Pesanan pembeli muncul di sini begitu mereka menekan Pesan sekarang.'}>
           {orders.length > 0 && (
             <Button
               onClick={() => {

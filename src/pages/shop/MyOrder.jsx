@@ -9,17 +9,20 @@ import { OrderTag } from '../../features/orders/OrderBits'
 import OrderSummary from '../../features/orders/OrderSummary'
 import OrderTrack from '../../features/orders/OrderTrack'
 import CancelDialog from '../../features/orders/CancelDialog'
+import RateItems from '../../features/orders/RateItems'
+import DraftOrder from '../../features/shop/DraftOrder'
 import { friendlyDate, rupiah } from '../../lib/format'
 import { buyerCanCancel, freeStock, groupUnits, statusLabel } from '../../lib/orders'
 import { methodLabel } from '../../lib/pricing'
+import { variantOf } from '../../lib/variants'
 import { useAccount } from '../../store/useAccount'
 import { useShop } from '../../store/useShop'
 import { useUi } from '../../store/useUi'
 
 const NEXT = {
-  baru: { cod: 'Kasir akan memeriksa pesanan ini, lalu mengemasnya.', paid: 'Selesaikan pembayaran di bawah supaya kasir bisa mengemasnya.', claimed: 'Kasir sedang mencocokkan pembayaran Anda.' },
+  baru: { cod: 'Kasir memeriksa pesanan ini, lalu mengemasnya.', paid: 'Selesaikan pembayaran di bawah supaya kasir mulai mengemas.', claimed: 'Kasir sedang mencocokkan pembayaran Anda, lalu mengemasnya.' },
   dikemas: 'Barang sedang disiapkan. Pesanan masih bisa dibatalkan sampai paket diserahkan ke kurir.',
-  dikirim: 'Paket dalam perjalanan. Cek isinya dulu sebelum menekan Pesanan diterima.',
+  dikirim: 'Paket dalam perjalanan. Cek isinya dulu sebelum menekan Barang sudah sampai.',
   diterima: 'Pesanan selesai. Simpan nomor serinya untuk servis atau garansi toko.',
 }
 
@@ -81,6 +84,27 @@ export default function MyOrder() {
       </Empty>
     )
 
+  const back = (
+    <Link to="/toko/pesanan" className="mb-3 inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4">
+      <ArrowLeftIcon weight="bold" size={18} aria-hidden="true" />
+      Pesanan saya
+    </Link>
+  )
+  if (order.status === 'draf')
+    return (
+      <>
+        {back}
+        <DraftOrder
+          key={order.id}
+          order={order}
+          onPlaced={() => {
+            navigate(`/toko/pesanan/${order.no}`, { replace: true, state: { fresh: true } })
+            window.scrollTo(0, 0)
+          }}
+        />
+      </>
+    )
+
   const next = order.status === 'baru' ? NEXT.baru[order.payment === 'cod' ? 'cod' : order.claimed ? 'claimed' : 'paid'] : NEXT[order.status]
 
   const buyAgain = () => {
@@ -88,8 +112,9 @@ export default function MyOrder() {
     const missing = []
     for (const g of groupUnits(order.lines)) {
       const p = s.products.find((x) => x.id === g.productId)
-      const qty = Math.min(g.qty, p?.price ? freeStock(s, p) : 0)
-      if (qty) setBasket(g.productId, qty)
+      const variant = variantOf(p, g.variantId)
+      const qty = Math.min(g.qty, p?.price ? freeStock(s, p, variant) : 0)
+      if (qty) setBasket(g.productId, variant?.id ?? null, qty)
       else missing.push(g.name)
     }
     if (missing.length) toast(`${missing.join(', ')} sedang habis.`)
@@ -98,10 +123,7 @@ export default function MyOrder() {
 
   return (
     <>
-      <Link to="/toko/pesanan" className="mb-3 inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4">
-        <ArrowLeftIcon weight="bold" size={18} aria-hidden="true" />
-        Pesanan saya
-      </Link>
+      {back}
       {state?.fresh && (
         <motion.div initial={{ y: -14 }} animate={{ y: 0 }} className="mb-6 overflow-hidden rounded-panel bg-green text-cream">
           <p className="wide px-6 pt-6 text-3xl sm:px-8">Pesanan masuk ke toko</p>
@@ -111,19 +133,19 @@ export default function MyOrder() {
       )}
       <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="wide text-[clamp(1.9rem,1.4rem+2vw,3.2rem)]">{order.no}</h1>
-        <OrderTag status={order.status} />
+        <OrderTag buyer status={order.status} />
       </div>
       <OrderTrack order={order} />
       {next && <p className="mt-4 max-w-[65ch] text-lg">{next}</p>}
       <div className="mt-4 flex flex-wrap gap-3">
         {order.status === 'dikirim' && (
           <Button variant="pay" className="min-h-13! px-7!" onClick={() => setDialog('receive')}>
-            Pesanan diterima
+            Barang sudah sampai
           </Button>
         )}
         {!['baru', 'dikemas', 'dikirim'].includes(order.status) && (
           <Button variant="main" className="min-h-13! px-7!" onClick={buyAgain}>
-            Beli lagi
+            {order.status === 'dibatalkan' ? 'Masukkan lagi ke keranjang' : 'Beli lagi'}
           </Button>
         )}
         {buyerCanCancel(order) && (
@@ -136,9 +158,12 @@ export default function MyOrder() {
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <section aria-label="Barang dipesan" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">
           <OrderSummary order={order} showSerials />
-          <p className="mt-3 text-soft">Dibayar dengan {methodLabel(order.payment)}</p>
+          <p className="mt-4 rounded-ctl bg-sunken px-4 py-2.5">
+            Metode pembayaran <strong>{methodLabel(order.payment)}</strong>
+          </p>
         </section>
         <div className="space-y-6">
+          {order.status === 'diterima' && <RateItems order={order} />}
           {order.status === 'baru' && order.payment !== 'cod' && <PayBox order={order} />}
           <section aria-labelledby="alamat" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">
             <h2 id="alamat" className="wide text-2xl">
@@ -161,9 +186,12 @@ export default function MyOrder() {
               Riwayat
             </h2>
             <ol className="mt-2">
-              {[...order.history].reverse().map((h) => (
+              {order.history
+                .filter((h) => h.status !== 'draf')
+                .reverse()
+                .map((h) => (
                 <li key={h.status} className="flex justify-between gap-4 border-b border-line py-2.5 last:border-b-0">
-                  <span className="font-semibold">{statusLabel(h.status)}</span>
+                  <span className="font-semibold">{h.status === 'baru' ? 'Pesanan dibuat' : statusLabel(h.status)}</span>
                   <span className="text-right text-soft">{friendlyDate(h.at)}</span>
                 </li>
               ))}
@@ -176,7 +204,7 @@ export default function MyOrder() {
         <Confirm
           title="Paket sudah di tangan Anda?"
           body={`${order.payment === 'cod' ? `Pastikan ${rupiah(order.total)} sudah dibayar ke kurir. ` : ''}Setelah ini pesanan selesai dan tidak bisa dibatalkan.`}
-          action="Ya, sudah diterima"
+          action="Ya, sudah sampai"
           onConfirm={() => {
             if (!advanceOrder(order.id, 'diterima')) return toast('Status pesanan sudah berubah.')
             ringAll()

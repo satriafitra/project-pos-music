@@ -6,6 +6,9 @@ const idr = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 })
 export const rupiah = (n) => `${n < 0 ? '-' : ''}Rp${idr.format(Math.abs(Math.round(n || 0)))}`
 export const number = (n) => idr.format(n || 0)
 
+const oneDigit = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+export const starText = (n) => oneDigit.format(n)
+
 export function shortRupiah(n) {
   const abs = Math.abs(n)
   const fmt = (v) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(v)

@@ -3,11 +3,14 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { format } from 'date-fns'
 import { onOtherTab, shopStorage } from '../lib/storage'
 import { buildOnline, buildSample } from '../data/sample'
+import { buildReviews, buildVouchers, withShopInfo } from '../data/catalog'
 import { buildAccounts } from '../data/accounts'
 import { can } from '../lib/access'
 import { hashPassword, passwordFits } from '../lib/hash'
-import { buyerCanCancel, freeStock, freeUnits, orderTotals, qrisAllowed, staffCanCancel, statusLabel } from '../lib/orders'
+import { buyerCanCancel, freeUnits, qrisAllowed, quoteOrder, staffCanCancel, statusLabel } from '../lib/orders'
 import { cartTotals, refundedOf, refundValue, shiftCash } from '../lib/pricing'
+import { usesOf } from '../lib/vouchers'
+import { makeLine, stockOf, variantOf, variantOfUnit } from '../lib/variants'
 import { useSession } from './session'
 
 // getRandomValues also works on plain http over the shop network, where randomUUID does not exist.
@@ -58,6 +61,10 @@ const moveStock = (products, lines, sign) =>
       const serials = sign < 0 ? p.serials.filter((s) => !sns.includes(s)) : [...new Set([...p.serials, ...sns])]
       return { ...p, serials, stock: serials.length }
     }
+    if (p.variants) {
+      const variants = p.variants.map((v) => ({ ...v, stock: v.stock + sign * mine.filter((l) => variantOf(p, l.variantId).id === v.id).reduce((s, l) => s + l.qty, 0) }))
+      return { ...p, variants, stock: variants.reduce((s, v) => s + v.stock, 0) }
+    }
     return { ...p, stock: p.stock + sign * mine.reduce((s, l) => s + l.qty, 0) }
   })
 
@@ -83,6 +90,8 @@ const swap = (list, next) => list.map((x) => (x.id === next.id ? next : x))
 function saleFromOrder(s, order, actor) {
   const at = now()
   const shiftId = isStaff(actor) ? (s.shift?.id ?? null) : null
+  const gross = order.gross ?? order.subtotal
+  const shipping = order.shipping.fee - (order.voucher?.shipCut ?? 0)
   return {
     id: uid(),
     no: nextNo(s.sales, 'SN'),
@@ -96,13 +105,14 @@ function saleFromOrder(s, order, actor) {
     lines: order.lines,
     note: order.note,
     subtotal: order.subtotal,
-    gross: order.subtotal,
-    discount: 0,
+    gross,
+    discount: gross - order.subtotal + (order.voucher?.cut ?? 0),
+    voucher: order.voucher?.code ?? null,
     tax: order.tax,
     ppn: order.ppn,
     taxIncluded: order.taxIncluded,
     total: order.goods,
-    shipping: order.shipping.fee,
+    shipping,
     tradeIn: null,
     due: order.total,
     payments: [{ method: order.payment, amount: order.total, tendered: order.total, at, shiftId }],
@@ -112,11 +122,16 @@ function saleFromOrder(s, order, actor) {
   }
 }
 
-/* Data saved before accounts and online orders existed. */
+/* Data saved by an earlier version: before accounts and orders, or before variants, vouchers, and reviews. */
 function upgrade(data) {
   const online = data.orders ? {} : data.isSample ? buildOnline() : { orders: [], sales: [] }
+  // The sold-out red Jazzmaster is now a colour of p05, so an untouched copy would show twice.
+  const products = data.vouchers || !data.isSample ? data.products : data.products.filter((p) => !(p.id === 'p12' && p.sku === 'EL-JMZ-RD' && p.stock === 0)).map(withShopInfo)
   return {
     ...data,
+    products,
+    vouchers: data.vouchers ?? (data.isSample ? buildVouchers() : []),
+    reviews: data.reviews ?? (data.isSample ? buildReviews(products, data.sales ?? []) : []),
     ...(data.orders ? {} : { orders: online.orders, sales: [...online.sales, ...data.sales].sort((a, b) => (a.at < b.at ? 1 : -1)) }),
     log: data.log ?? [],
     settings: { ...DEFAULT_SETTINGS, ...data.settings },
@@ -205,64 +220,111 @@ export const useShop = create(
         return { account: next }
       },
 
-      setBasket: (productId, qty) =>
+      setBasket: (productId, variantId, qty) =>
         set((s) => {
           const { id } = need(s, 'belanja')
+          const product = s.products.find((p) => p.id === productId)
+          const same = (i) => i.productId === productId && (variantOf(product, i.variantId)?.id ?? null) === (variantId ?? null)
           const mine = s.baskets[id] ?? []
-          const next = qty < 1 ? mine.filter((i) => i.productId !== productId) : mine.some((i) => i.productId === productId) ? mine.map((i) => (i.productId === productId ? { ...i, qty } : i)) : [...mine, { productId, qty }]
+          const next = qty < 1 ? mine.filter((i) => !same(i)) : mine.some(same) ? mine.map((i) => (same(i) ? { ...i, qty } : i)) : [...mine, { productId, variantId: variantId ?? null, qty }]
           return { baskets: { ...s.baskets, [id]: next } }
         }),
-      placeOrder: (items, { address, shippingId, payment, note }) => {
+      /* Checkout opens a draft in "Pesanan saya". Checking out the same items twice returns to the same draft. */
+      startOrder: (items) => {
         const s = get()
         const account = need(s, 'belanja')
-        const lines = []
-        for (const { productId, qty } of items) {
-          const p = s.products.find((x) => x.id === productId)
-          const free = p?.price ? freeStock(s, p) : 0
-          if (free < qty) return { error: `${p?.name ?? 'Barang'} ${free ? `tinggal ${free}` : 'sudah habis'}. Sesuaikan keranjang dulu.` }
-          const line = { productId, category: p.category, name: p.name, sku: p.sku, photo: p.photo, price: p.price, cost: p.cost, disc: { type: 'rp', value: 0 } }
-          if (p.serials) for (const serial of freeUnits(s, p).slice(0, qty)) lines.push({ ...line, key: uid(), serial, qty: 1 })
-          else lines.push({ ...line, key: uid(), serial: null, qty })
+        const sign = (list) => list.map((i) => `${i.productId}/${i.variantId ?? ''}/${i.qty}`).sort().join()
+        const open = s.orders.find((o) => o.status === 'draf' && o.accountId === account.id && sign(o.items) === sign(items))
+        if (open) return open
+        const draft = {
+          items: items.map(({ productId, variantId, qty }) => ({ productId, variantId: variantId ?? null, qty })),
+          accountId: account.id,
+          shippingId: s.settings.shipping[0].id,
+          voucherId: null,
         }
-        const shipping = s.settings.shipping.find((x) => x.id === shippingId)
-        const t = orderTotals(lines, s.settings, shipping.fee)
-        if (payment === 'qris' && !qrisAllowed(t.total)) return { error: 'Total melewati batas QRIS. Pilih cara bayar lain.' }
-        const known = s.customers.find((c) => c.accountId === account.id)
-        const customer = known ?? { id: uid(), accountId: account.id, name: address.name, phone: address.phone, note: 'Pembeli online', since: now() }
+        const { lines, totals, shipping } = quoteOrder(s, draft)
         const order = {
+          ...draft,
           id: uid(),
           no: nextNo(s.orders, 'ON'),
           at: now(),
-          accountId: account.id,
-          customerId: customer.id,
-          address,
-          note,
+          customerId: null,
+          address: { name: account.name, phone: account.phone ?? '', street: account.address?.street ?? '', city: account.address?.city ?? '' },
+          note: '',
           lines,
           shipping,
-          payment,
+          payment: 'transfer',
           claimed: false,
-          subtotal: t.subtotal,
-          goods: t.goods,
-          tax: t.tax,
           ppn: s.settings.ppn,
           taxIncluded: s.settings.priceIncludesTax,
-          total: t.total,
-          status: 'baru',
-          history: [{ status: 'baru', at: now(), by: account.name }],
+          ...totals,
+          status: 'draf',
+          history: [{ status: 'draf', at: now(), by: account.name }],
           resi: '',
           cancel: null,
+          voucher: null,
           saleNo: null,
         }
-        const bought = new Set(items.map((i) => i.productId))
+        set({ orders: [order, ...s.orders] })
+        return order
+      },
+      patchDraft: (id, patch) =>
+        set((s) => {
+          const order = s.orders.find((o) => o.id === id)
+          if (order?.status !== 'draf' || order.accountId !== me(s)?.id) return s
+          return { orders: swap(s.orders, { ...order, ...patch }) }
+        }),
+      /* "Pesan sekarang". `seen` is the total on the buyer's screen; a different one means a price or voucher changed meanwhile. */
+      placeOrder: (id, seen) => {
+        const s = get()
+        const account = need(s, 'belanja')
+        const draft = s.orders.find((o) => o.id === id)
+        if (draft?.status !== 'draf' || draft.accountId !== account.id) return { error: 'Pesanan ini sudah diproses di tab lain.' }
+        const { lines: quoted, problems, shipping, voucher, totals } = quoteOrder(s, draft)
+        if (problems.length) return { error: problems.join(' ') }
+        if (totals.total !== seen) return { error: 'Harga atau voucher baru saja berubah. Cek lagi totalnya, lalu pesan.' }
+        if (draft.payment === 'qris' && !qrisAllowed(totals.total)) return { error: 'Total melewati batas QRIS. Pilih cara bayar lain.' }
+        const lines = quoted.flatMap((l) => {
+          const p = s.products.find((x) => x.id === l.productId)
+          if (!p.serials) return [{ ...l, key: uid() }]
+          return freeUnits(s, p, variantOf(p, l.variantId)).slice(0, l.qty).map((serial) => ({ ...l, key: uid(), serial, qty: 1 }))
+        })
+        const { address } = draft
+        const known = s.customers.find((c) => c.accountId === account.id)
+        const customer = known ?? { id: uid(), accountId: account.id, name: address.name, phone: address.phone, note: 'Pembeli online', since: now() }
+        const order = {
+          ...stepTo(draft, 'baru', account.name),
+          at: now(),
+          customerId: customer.id,
+          lines,
+          shipping,
+          voucher,
+          ppn: s.settings.ppn,
+          taxIncluded: s.settings.priceIncludesTax,
+          ...totals,
+        }
+        const bought = (i) => lines.some((l) => l.productId === i.productId && l.variantId === (variantOf(s.products.find((p) => p.id === i.productId), i.variantId)?.id ?? null))
         set({
-          orders: [order, ...s.orders],
+          orders: [order, ...s.orders.filter((o) => o.id !== id)],
           products: moveStock(s.products, lines, -1),
           customers: known ? s.customers : [customer, ...s.customers],
-          baskets: { ...s.baskets, [account.id]: (s.baskets[account.id] ?? []).filter((i) => !bought.has(i.productId)) },
+          baskets: { ...s.baskets, [account.id]: (s.baskets[account.id] ?? []).filter((i) => !bought(i)) },
           accounts: swap(s.accounts, { ...account, phone: account.phone || address.phone, address: { street: address.street, city: address.city } }),
-          log: logged(s, 'pesanan', `membuat pesanan ${order.no}`, `/pesanan?no=${order.no}`),
+          log: logged(s, 'pesanan', `membuat pesanan ${order.no}${voucher ? ` dengan voucher ${voucher.code}` : ''}`, `/pesanan?no=${order.no}`),
         })
         return { order }
+      },
+      /* Only someone whose parcel arrived can rate what was in it, once per product and order. */
+      rateProduct: (orderId, productId, stars, text) => {
+        const s = get()
+        const account = me(s)
+        const order = s.orders.find((o) => o.id === orderId)
+        const line = order?.lines.find((l) => l.productId === productId)
+        if (!line || order.status !== 'diterima' || order.accountId !== account?.id) return false
+        const old = s.reviews.find((r) => r.orderNo === order.no && r.productId === productId)
+        const review = { id: old?.id ?? uid(), productId, variantLabel: line.variantLabel ?? '', orderNo: order.no, accountId: account.id, name: account.name, stars, text, at: now() }
+        set({ reviews: [review, ...s.reviews.filter((r) => r.id !== old?.id)], log: logged(s, 'ulasan', `memberi ${stars} bintang untuk ${line.name}`, `/toko/barang/${productId}`) })
+        return true
       },
       claimPaid: (id) =>
         set((s) => {
@@ -302,9 +364,10 @@ export const useShop = create(
         })
         set({
           orders: swap(s.orders, stepTo(order, 'dibatalkan', actor.name, { cancel: { by, reason, at: now() } })),
-          products: moveStock(s.products, order.lines, 1),
+          // A draft never took anything off the shelf.
+          products: order.status === 'draf' ? s.products : moveStock(s.products, order.lines, 1),
           sales: order.saleNo ? s.sales.map((x) => (x.no === order.saleNo ? refund(x) : x)) : s.sales,
-          log: logged(s, 'pesanan', `membatalkan ${order.no}`, `/pesanan?no=${order.no}`),
+          log: logged(s, 'pesanan', order.status === 'draf' ? `tidak jadi memesan ${order.no}` : `membatalkan ${order.no}`, `/pesanan?no=${order.no}`),
         })
         return true
       },
@@ -336,33 +399,22 @@ export const useShop = create(
           return { shift: null, shifts: [closed, ...s.shifts], log: logged(s, 'shift', `menutup shift ${s.shift.cashier}`, '/shift') }
         }),
 
-      addProductToCart: (product, serial) => {
+      addProductToCart: (product, serial, variantId) => {
         need(get(), 'jual')
         const { cart } = get()
+        const variant = product.serials ? variantOfUnit(product, serial) : variantOf(product, variantId)
         if (product.serials) {
           if (cart.lines.some((l) => l.productId === product.id && l.serial === serial)) return false
         } else {
-          const line = cart.lines.find((l) => l.productId === product.id)
+          const line = cart.lines.find((l) => l.productId === product.id && (l.variantId ?? null) === (variant?.id ?? null))
           if (line) {
-            if (line.qty >= product.stock) return false
+            if (line.qty >= stockOf(product, variant)) return false
             get().updateLine(line.key, { qty: line.qty + 1 })
             return true
           }
-          if (product.stock < 1) return false
+          if (stockOf(product, variant) < 1) return false
         }
-        const line = {
-          key: uid(),
-          productId: product.id,
-          category: product.category,
-          name: product.name,
-          sku: product.sku,
-          photo: product.photo,
-          price: product.price,
-          cost: product.cost,
-          serial: serial ?? null,
-          qty: 1,
-          disc: { type: 'rp', value: 0 },
-        }
+        const line = { ...makeLine(product, variant), key: uid(), serial: serial ?? null, qty: 1 }
         set({ cart: { ...cart, lines: [...cart.lines, line] } })
         return true
       },
@@ -406,7 +458,7 @@ export const useShop = create(
         // An online order in another tab may have taken the last unit while this ticket was open.
         const gone = s.cart.lines.find((l) => {
           const p = l.productId && s.products.find((x) => x.id === l.productId)
-          return l.productId && (!p || (p.serials ? !p.serials.includes(l.serial) : p.stock < l.qty))
+          return l.productId && (!p || (p.serials ? !p.serials.includes(l.serial) : stockOf(p, variantOf(p, l.variantId)) < l.qty))
         })
         if (gone) return { error: `${gone.name} sudah tidak tersedia. Keluarkan dari nota dulu.` }
         const t = cartTotals(s.cart, s.settings)
@@ -494,11 +546,40 @@ export const useShop = create(
         set((s) => {
           need(s, 'produk.ubah')
           const log = logged(s, 'produk', `${product.id ? 'mengubah' : 'menambah'} ${product.name}`, `/produk?cari=${encodeURIComponent(product.sku)}`)
-          const clean = { ...product, stock: product.serials ? product.serials.length : product.stock }
+          const clean = { ...product, stock: product.serials ? product.serials.length : product.variants ? product.variants.reduce((t, v) => t + (v.stock || 0), 0) : product.stock }
           return s.products.some((p) => p.id === clean.id)
             ? { products: s.products.map((p) => (p.id === clean.id ? { ...p, ...clean } : p)), log }
             : { products: [{ specs: [], photo: null, ...clean, id: uid() }, ...s.products], log }
         }),
+      setDiscount: (ids, discount) =>
+        set((s) => {
+          need(s, 'promo')
+          const pick = new Set(ids)
+          const one = ids.length === 1 && s.products.find((p) => p.id === ids[0])
+          return {
+            products: s.products.map((p) => (pick.has(p.id) ? { ...p, discount } : p)),
+            log: logged(s, 'promo', `${discount ? `memasang diskon ${discount}%` : 'menghapus diskon'} ${one ? one.name : `${ids.length} barang`}`, '/promo?bagian=diskon'),
+          }
+        }),
+      saveVoucher: (input) => {
+        const s = get()
+        need(s, 'promo')
+        const code = input.code.trim().toUpperCase()
+        if (s.vouchers.some((v) => v.code === code && v.id !== input.id)) return { error: 'Kode ini sudah dipakai voucher lain.' }
+        const old = s.vouchers.find((v) => v.id === input.id)
+        const voucher = { createdAt: now(), ...old, ...input, code, id: old?.id ?? uid() }
+        set({ vouchers: old ? swap(s.vouchers, voucher) : [voucher, ...s.vouchers], log: logged(s, 'promo', `${old ? 'mengubah' : 'membuat'} voucher ${code}`, '/promo') })
+        return { voucher }
+      },
+      removeVoucher: (id) => {
+        const s = get()
+        need(s, 'promo')
+        const voucher = s.vouchers.find((v) => v.id === id)
+        // Past orders point at it, so a used voucher can only be switched off.
+        if (!voucher || usesOf(voucher, s.orders)) return false
+        set({ vouchers: s.vouchers.filter((v) => v.id !== id), log: logged(s, 'promo', `menghapus voucher ${voucher.code}`, '/promo') })
+        return true
+      },
       removeProduct: (id) =>
         set((s) => {
           need(s, 'produk.ubah')
@@ -539,6 +620,8 @@ export const useShop = create(
         need(get(), 'atur')
         set({
           orders: [],
+          vouchers: [],
+          reviews: [],
           baskets: {},
           log: [],
           products: [],
@@ -559,7 +642,7 @@ export const useShop = create(
     }),
     {
       name: 'senar-pos',
-      version: 2,
+      version: 3,
       migrate: upgrade,
       storage: createJSONStorage(() => shopStorage),
       onRehydrateStorage: () => () => markLoaded(),
@@ -569,7 +652,7 @@ export const useShop = create(
 
 onOtherTab(() => useShop.persist.rehydrate())
 
-const DATA_KEYS = ['accounts', 'orders', 'log', 'products', 'customers', 'sales', 'jobs', 'shifts', 'shift', 'held', 'settings', 'isSample']
+const DATA_KEYS = ['accounts', 'orders', 'vouchers', 'reviews', 'log', 'products', 'customers', 'sales', 'jobs', 'shifts', 'shift', 'held', 'settings', 'isSample']
 export const exportData = () => Object.fromEntries(DATA_KEYS.map((k) => [k, useShop.getState()[k]]))
 export function readBackup(text) {
   const data = JSON.parse(text)
