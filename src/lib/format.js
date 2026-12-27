@@ -25,3 +25,6 @@ export function friendlyDate(d) {
   if (isYesterday(date)) return `Kemarin, ${formatDate(date, 'HH.mm')}`
   return formatDate(date, 'd MMM, HH.mm')
 }
+
+/* How a counted drawer compares with what it should hold. */
+export const gapText = (n) => (n === 0 ? 'Pas' : n > 0 ? `Lebih ${rupiah(n)}` : `Kurang ${rupiah(-n)}`)

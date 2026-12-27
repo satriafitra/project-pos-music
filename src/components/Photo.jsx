@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import clsx from 'clsx'
 import { PHOTOS } from '../data/photos'
-import { categoryLabel } from '../data/categories'
+import { categoryLabel, categoryPaint } from '../data/categories'
 
-/* Studio shots on white (`cut`) blend into a surf green ground; every other photo fills its frame. */
+/* Studio shots on white (`cut`) blend into their category's paint colour; every other photo fills its frame. */
 export default function Photo({ id, alt = '', category, sizes = '320px', className, eager = false, quiet = false, imgRef }) {
   const [state, setState] = useState('loading')
   const photo = PHOTOS[id]
@@ -15,7 +15,10 @@ export default function Photo({ id, alt = '', category, sizes = '320px', classNa
     )
   }
   return (
-    <div className={clsx('overflow-hidden', photo.cut ? 'bg-surf' : 'bg-sunken', className)}>
+    <div
+      className={clsx('overflow-hidden', photo.cut ? 'bg-surf' : 'bg-sunken', className)}
+      style={photo.cut ? { backgroundColor: categoryPaint(category) } : undefined}
+    >
       <img
         ref={imgRef}
         src={`/photos/${id}.webp`}

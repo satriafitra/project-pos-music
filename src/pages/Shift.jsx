@@ -1,18 +1,16 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { Button, Dialog, Field, MoneyInput, PageHead, Segmented } from '../components/ui'
 import Money from '../components/Money'
-import { formatDate, friendlyDate, rupiah } from '../lib/format'
+import ExitDialog from '../features/shift/ExitDialog'
+import { formatDate, friendlyDate, gapText, rupiah } from '../lib/format'
 import { shiftCash } from '../lib/pricing'
 import { useShop } from '../store/useShop'
 
-const NOTES = [100_000, 50_000, 20_000, 10_000, 5_000, 2_000, 1_000]
 const MOVE_TYPES = [
   { id: 'keluar', label: 'Uang keluar' },
   { id: 'masuk', label: 'Uang masuk' },
 ]
 const signed = (n) => (n > 0 ? `+${rupiah(n)}` : rupiah(n))
-const gapText = (n) => (n === 0 ? 'Pas' : n > 0 ? `Lebih ${rupiah(n)}` : `Kurang ${rupiah(-n)}`)
 
 function MoveDialog({ onClose, available }) {
   const addCashMove = useShop((s) => s.addCashMove)
@@ -57,69 +55,8 @@ function MoveDialog({ onClose, available }) {
   )
 }
 
-function CloseDialog({ expected, onClose, onDone }) {
-  const [counts, setCounts] = useState({})
-  const [coins, setCoins] = useState(0)
-  const [note, setNote] = useState('')
-  const [error, setError] = useState('')
-  const counted = NOTES.reduce((s, n) => s + n * (counts[n] ?? 0), 0) + coins
-  const gap = counted - expected
-  const submit = () => {
-    if (gap !== 0 && !note.trim()) return setError('Ada selisih, tulis penyebabnya sebelum menutup shift.')
-    onDone(counted, note.trim())
-  }
-  return (
-    <Dialog
-      title="Hitung isi laci"
-      width={620}
-      onClose={onClose}
-      footer={
-        <Button variant="pay" className="min-h-14! w-full text-lg" onClick={submit}>
-          Tutup shift dengan {rupiah(counted)}
-        </Button>
-      }
-    >
-      <div className="grid gap-8 sm:grid-cols-[1fr_220px]">
-        <div>
-          <div className="grid grid-cols-[1fr_96px_1fr] items-center gap-x-3 gap-y-2">
-            {NOTES.map((n) => (
-              <div key={n} className="contents">
-                <label htmlFor={`lembar-${n}`}>{rupiah(n)}</label>
-                <input
-                  id={`lembar-${n}`}
-                  inputMode="numeric"
-                  className="field text-center"
-                  placeholder="0"
-                  value={counts[n] || ''}
-                  onChange={(e) => setCounts({ ...counts, [n]: Math.min(9999, Number(e.target.value.replace(/\D/g, '')) || 0) })}
-                />
-                <span className="text-right text-soft">{rupiah(n * (counts[n] ?? 0))}</span>
-              </div>
-            ))}
-          </div>
-          <Field label="Koin dan lainnya" className="mt-4">
-            {(p) => <MoneyInput {...p} value={coins} onChange={setCoins} />}
-          </Field>
-        </div>
-        <div>
-          <p className="text-soft">Seharusnya</p>
-          <p className="wide text-xl">{rupiah(expected)}</p>
-          <p className="mt-4 text-soft">Terhitung</p>
-          <Money value={counted} className="wide text-xl" />
-          <p className="mt-4 text-soft">Selisih</p>
-          <p className={`wide text-xl ${gap < 0 ? 'text-fiesta' : ''}`}>{gapText(gap)}</p>
-          <Field label="Catatan" error={error} className="mt-5">
-            {(p) => <textarea {...p} rows={3} className="field py-2" value={note} onChange={(e) => { setNote(e.target.value); setError('') }} />}
-          </Field>
-        </div>
-      </div>
-    </Dialog>
-  )
-}
-
 export default function Shift() {
-  const { shift, shifts, sales, closeShift, cart } = useShop()
-  const navigate = useNavigate()
+  const { shift, shifts, sales } = useShop()
   const [dialog, setDialog] = useState(null)
   const cash = useMemo(() => (shift ? shiftCash(shift, sales) : null), [shift, sales])
   if (!shift) return null
@@ -136,21 +73,20 @@ export default function Shift() {
     <div className="mx-auto max-w-[1100px] px-4 py-6 sm:py-8 xl:px-6">
       <PageHead title="Shift" note={`${shift.cashier}, dibuka ${friendlyDate(shift.openedAt).toLowerCase()}`}>
         <Button onClick={() => setDialog('move')}>Catat uang laci</Button>
-        <Button variant="pay" onClick={() => setDialog('close')} disabled={cart.lines.length > 0}>
-          Tutup shift
+        <Button variant="pay" onClick={() => setDialog('close')}>
+          Tutup shift dan keluar
         </Button>
       </PageHead>
-      {cart.lines.length > 0 && <p className="mb-6">Selesaikan atau tahan nota yang terbuka di kasir sebelum menutup shift.</p>}
 
-      <div className="grid gap-x-16 gap-y-10 md:grid-cols-2">
-        <section aria-labelledby="laci">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <section aria-labelledby="laci" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">
           <h2 id="laci" className="text-lg font-semibold">
             Uang yang seharusnya ada di laci
           </h2>
           <Money value={cash.expected} className="wide mt-1 block text-[clamp(2rem,1.4rem+2.8vw,3.4rem)]" />
           <p className="mt-3 text-soft">{mine.length} nota di shift ini. Pembayaran nontunai tidak masuk hitungan laci.</p>
         </section>
-        <dl className="self-end">
+        <dl className="rounded-panel bg-panel p-5 shadow-soft sm:p-7 [&>div:first-child]:border-t-0 [&>div:last-child]:border-b-0">
           {rows.map(([k, v], i) => (
             <div key={i} className="flex justify-between gap-4 border-t border-line py-2.5 last:border-b">
               <dt className="min-w-0">{k}</dt>
@@ -167,7 +103,7 @@ export default function Shift() {
         {shifts.length === 0 ? (
           <p className="text-soft">Belum ada shift yang ditutup. Hasil hitungan laci akan tersimpan di sini.</p>
         ) : (
-          <ul className="border-t border-edge">
+          <ul className="overflow-hidden rounded-panel bg-panel px-3 shadow-soft sm:px-5 [&>li:last-child]:border-b-0">
             {shifts.map((s) => (
               <li key={s.id} className="grid gap-x-6 gap-y-1 border-b border-line py-3 sm:grid-cols-[1.2fr_1fr_1fr_1fr]">
                 <span>
@@ -180,7 +116,7 @@ export default function Shift() {
                   {s.salesCount} nota <span className="text-soft">{rupiah(s.salesTotal)}</span>
                 </span>
                 <span>Laci {rupiah(s.counted)}</span>
-                <span className={s.counted < s.expected ? 'font-semibold text-fiesta' : ''}>
+                <span className={s.counted < s.expected ? 'font-semibold text-alert' : ''}>
                   {gapText(s.counted - s.expected)}
                   {s.note && <span className="block text-sm font-normal text-soft">{s.note}</span>}
                 </span>
@@ -191,16 +127,7 @@ export default function Shift() {
       </section>
 
       {dialog === 'move' && <MoveDialog available={cash.expected} onClose={() => setDialog(null)} />}
-      {dialog === 'close' && (
-        <CloseDialog
-          expected={cash.expected}
-          onClose={() => setDialog(null)}
-          onDone={(counted, note) => {
-            closeShift(counted, note)
-            navigate('/')
-          }}
-        />
-      )}
+      {dialog === 'close' && <ExitDialog onClose={() => setDialog(null)} />}
     </div>
   )
 }

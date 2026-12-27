@@ -9,6 +9,7 @@ import {
   ListIcon,
   MoonIcon,
   ReceiptIcon,
+  SignOutIcon,
   SpeakerHighIcon,
   SpeakerSlashIcon,
   SunIcon,
@@ -20,7 +21,11 @@ import {
 import clsx from 'clsx'
 import { Dialog } from './ui'
 import { Flights, Toasts } from './Overlay'
+import Sidebar from './Sidebar'
 import Strings from './Strings'
+import Vinyl from './Vinyl'
+import ExitDialog from '../features/shift/ExitDialog'
+import StorageWarning from './StorageWarning'
 import { useShop } from '../store/useShop'
 
 const GROUPS = [
@@ -44,14 +49,20 @@ const GROUPS = [
     items: [
       { to: '/ringkasan', label: 'Ringkasan', icon: PianoKeysIcon },
       { to: '/laporan', label: 'Laporan', icon: ChartBarIcon },
+    ],
+  },
+  {
+    label: 'Atur',
+    items: [
       { to: '/shift', label: 'Shift', icon: VaultIcon },
+      { to: '/pengaturan', label: 'Pengaturan', icon: GearSixIcon },
     ],
   },
 ]
 const ALL = GROUPS.flatMap((g) => g.items)
 const THUMB = ALL.slice(0, 4)
 
-const TITLES = { '/pengaturan': 'Pengaturan', '/kredit-foto': 'Kredit foto' }
+const TITLES = { '/kredit-foto': 'Kredit foto' }
 
 function useQuickSettings() {
   const { theme, sound } = useShop((s) => s.settings)
@@ -72,51 +83,15 @@ function useQuickSettings() {
   ]
 }
 
-function TopBar() {
-  const quick = useQuickSettings()
-  const shift = useShop((s) => s.shift)
+function TopBar({ quick }) {
   return (
-    <motion.header layoutRoot className="on-bar sticky top-0 z-30 bg-bar text-on-bar">
-      <div className="flex h-14 items-stretch gap-5 px-4 lg:h-16 xl:gap-7 xl:px-6">
-        <NavLink to="/kasir" className="wide flex items-center text-xl">
+    <header className="on-bar sticky top-0 z-30 bg-bar text-on-bar lg:hidden">
+      <div className="flex h-14 items-center px-4">
+        <NavLink to="/kasir" className="wide flex min-h-11 items-center gap-2.5 text-2xl">
+          <Vinyl className="size-8" />
           Senar
         </NavLink>
-        <nav aria-label="Utama" className="hidden min-w-0 items-stretch lg:flex">
-          {GROUPS.map((g, gi) => (
-            <ul key={g.label} aria-label={g.label} className={clsx('flex items-stretch', gi && 'ml-3 border-l border-white/15 pl-3')}>
-              {g.items.map((it) => (
-                <li key={it.to} className="flex">
-                  <NavLink
-                    to={it.to}
-                    className={({ isActive }) =>
-                      clsx(
-                        'relative flex items-center gap-2 px-2.5 text-[15px] transition-colors xl:px-3',
-                        isActive ? 'font-bold text-white' : 'font-medium text-on-bar-soft hover:text-white',
-                      )
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        {it.label}
-                        {isActive && (
-                          <motion.span
-                            layoutId="active-string"
-                            className="absolute inset-x-2 bottom-0 h-[3px] bg-surf"
-                            transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-                          />
-                        )}
-                      </>
-                    )}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          ))}
-        </nav>
         <div className="ml-auto flex items-center">
-          <span className="slim mr-2 hidden text-sm text-on-bar-soft sm:block">
-            {shift ? `Kasir: ${shift.cashier}` : ''}
-          </span>
           {quick.map((q) => (
             <button
               key={q.key}
@@ -124,28 +99,19 @@ function TopBar() {
               aria-label={q.label}
               title={q.label}
               onClick={q.run}
-              className="grid size-11 place-items-center rounded-ctl text-on-bar-soft hover:bg-white/10 hover:text-white"
+              className="grid size-11 place-items-center rounded-full text-on-bar-soft hover:bg-white/10 hover:text-white"
             >
               <q.icon weight="bold" size={20} aria-hidden="true" />
             </button>
           ))}
-          <NavLink
-            to="/pengaturan"
-            aria-label="Pengaturan"
-            title="Pengaturan"
-            className={({ isActive }) =>
-              clsx('hidden size-11 place-items-center rounded-ctl hover:bg-white/10 hover:text-white lg:grid', isActive ? 'text-surf' : 'text-on-bar-soft')
-            }
-          >
-            <GearSixIcon weight="bold" size={20} aria-hidden="true" />
-          </NavLink>
         </div>
       </div>
-    </motion.header>
+      <div aria-hidden="true" className="stripes h-1.5" />
+    </header>
   )
 }
 
-function ThumbBar() {
+function ThumbBar({ onExit }) {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
   const inMenu = !THUMB.some((t) => pathname.startsWith(t.to))
@@ -160,7 +126,7 @@ function ThumbBar() {
                 className={({ isActive }) =>
                   clsx(
                     'slim flex h-16 flex-col items-center justify-center gap-0.5 border-t-[3px] text-[13px]',
-                    isActive ? 'border-surf font-bold text-white' : 'border-transparent text-on-bar-soft',
+                    isActive ? 'border-amber font-bold text-white' : 'border-transparent text-on-bar-soft',
                   )
                 }
               >
@@ -176,7 +142,7 @@ function ThumbBar() {
               aria-haspopup="dialog"
               className={clsx(
                 'slim flex h-16 w-full flex-col items-center justify-center gap-0.5 border-t-[3px] text-[13px]',
-                inMenu ? 'border-surf font-bold text-white' : 'border-transparent text-on-bar-soft',
+                inMenu ? 'border-amber font-bold text-white' : 'border-transparent text-on-bar-soft',
               )}
             >
               <ListIcon weight="bold" size={22} aria-hidden="true" />
@@ -189,7 +155,7 @@ function ThumbBar() {
         <Dialog title="Menu" side width={320} onClose={() => setOpen(false)}>
           {(close) => (
             <ul className="-mx-2">
-              {[...ALL.slice(4), { to: '/pengaturan', label: 'Pengaturan', icon: GearSixIcon }].map((it) => (
+              {ALL.slice(4).map((it) => (
                 <li key={it.to}>
                   <NavLink
                     to={it.to}
@@ -203,6 +169,19 @@ function ThumbBar() {
                   </NavLink>
                 </li>
               ))}
+              <li className="mt-4 px-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false)
+                    onExit()
+                  }}
+                  className="flex min-h-13 w-full items-center justify-center gap-3 rounded-full bg-sienna text-lg font-semibold text-white"
+                >
+                  <SignOutIcon weight="bold" size={22} aria-hidden="true" />
+                  Keluar
+                </button>
+              </li>
             </ul>
           )}
         </Dialog>
@@ -223,6 +202,8 @@ function Loading() {
 export default function Shell() {
   const { pathname } = useLocation()
   const shift = useShop((s) => s.shift)
+  const quick = useQuickSettings()
+  const [leaving, setLeaving] = useState(false)
 
   useEffect(() => {
     const name = ALL.find((i) => pathname.startsWith(i.to))?.label ?? TITLES[pathname]
@@ -233,19 +214,22 @@ export default function Shell() {
   if (!shift) return <Navigate to="/" replace state={{ from: pathname }} />
 
   return (
-    <div className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <div className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] lg:flex lg:pb-0">
       <a href="#isi" className="sr-only z-50 rounded-ctl bg-pine p-3 text-on-pine focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
         Lewati navigasi
       </a>
-      <TopBar />
-      <main id="isi" tabIndex={-1} className="outline-none">
+      <TopBar quick={quick} />
+      <Sidebar groups={GROUPS} quick={quick} onExit={() => setLeaving(true)} />
+      <main id="isi" tabIndex={-1} className="min-w-0 outline-none lg:flex-1">
+        <StorageWarning />
         <Suspense fallback={<Loading />}>
           <motion.div key={pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
             <Outlet />
           </motion.div>
         </Suspense>
       </main>
-      <ThumbBar />
+      <ThumbBar onExit={() => setLeaving(true)} />
+      {leaving && <ExitDialog onClose={() => setLeaving(false)} />}
       <Flights />
       <Toasts />
     </div>

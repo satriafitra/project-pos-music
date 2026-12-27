@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { useMemo, useState } from 'react'
 import { startOfDay, subDays } from 'date-fns'
 import { DownloadSimpleIcon } from '@phosphor-icons/react'
@@ -16,6 +17,8 @@ const RANGES = [
   { id: 14, label: '14 hari' },
   { id: 30, label: '30 hari' },
 ]
+
+const FACT_TONES = ['bg-amber text-coal', 'bg-fern text-white', 'bg-sienna text-white', 'bg-cocoa text-cream']
 
 export default function Reports() {
   const sales = useShop((s) => s.sales)
@@ -68,32 +71,32 @@ export default function Reports() {
         <Empty title="Belum ada penjualan di rentang ini" body="Laporan terisi sendiri setelah ada nota yang dibayar di kasir." />
       ) : (
         <>
-          <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <section aria-labelledby="omzet-harian">
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <section aria-labelledby="omzet-harian" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">
               <h2 id="omzet-harian" className="text-lg font-semibold">
                 Omzet per hari
               </h2>
               <Money value={r.revenue} className="wide mb-5 mt-1 block text-[clamp(1.9rem,1.3rem+2.6vw,3.2rem)]" />
               <DayBars key={days} data={r.perDay} />
             </section>
-            <dl className="self-end">
-              {facts.map(([k, v]) => (
-                <div key={k} className="border-t border-line py-3.5 last:border-b">
-                  <dt className="text-soft">{k}</dt>
-                  <dd className="wide text-xl">{v}</dd>
+            <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              {facts.map(([k, v], i) => (
+                <div key={k} className={clsx('flex flex-col justify-center rounded-panel px-6 py-4', FACT_TONES[i % 4])}>
+                  <dt>{k}</dt>
+                  <dd className="wide text-2xl">{v}</dd>
                 </div>
               ))}
             </dl>
           </div>
 
-          <div className="mt-14 grid gap-x-14 gap-y-10 md:grid-cols-[1.4fr_1fr]">
-            <section aria-labelledby="kategori">
+          <div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+            <section aria-labelledby="kategori" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">
               <h2 id="kategori" className="wide mb-4 text-xl">
                 Kategori mana yang membawa uang?
               </h2>
               <RankBars key={days} rows={r.cats.map((c) => ({ key: c.key, label: categoryLabel(c.key), value: c.revenue }))} />
             </section>
-            <section aria-labelledby="metode">
+            <section aria-labelledby="metode" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">
               <h2 id="metode" className="wide mb-4 text-xl">
                 Pembeli bayar pakai apa?
               </h2>
@@ -101,7 +104,7 @@ export default function Reports() {
             </section>
           </div>
 
-          <section aria-labelledby="barang" className="mt-14">
+          <section aria-labelledby="barang" className="mt-6 rounded-panel bg-panel p-5 shadow-soft sm:p-7">
             <h2 id="barang" className="wide mb-3 text-xl">
               Omzet dan laba per barang
             </h2>

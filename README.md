@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Buka alamat yang muncul di terminal, isi nama kasir, lalu buka shift. Untuk versi produksi: `npm run build`, lalu `npm run preview`.
+Buka alamat yang muncul di terminal, lalu tekan Masuk ke kasir. Untuk versi produksi: `npm run build`, lalu `npm run preview`.
 
 ## Isi aplikasi
 
@@ -24,14 +24,15 @@ Buka alamat yang muncul di terminal, isi nama kasir, lalu buka shift. Untuk vers
 | Pelanggan | Alat yang dibeli, riwayat servis, nota |
 | Ringkasan | Omzet hari ini, hal yang perlu ditindak, grafik fretboard jam ramai |
 | Laporan | Omzet harian, laba kotor, kategori, metode bayar, ekspor CSV |
-| Shift | Uang laci, catatan uang keluar masuk, hitung pecahan saat tutup |
+| Shift | Uang laci dan catatan uang keluar masuk |
+| Keluar | Tombol di menu. Menolak kalau nota masih terbuka, lalu hitung laci dan wajib menulis penyebab kalau ada selisih |
 | Pengaturan | Data toko, PPN, tema, suara, cadangan data |
 
 Tombol `/` di halaman Kasir memindahkan kursor ke kolom cari.
 
 ## Yang perlu diketahui sebelum dipakai jualan
 
-- Data disimpan di `localStorage` browser. Belum ada server, login, atau sinkronisasi antarperangkat.
+- Data disimpan di browser (IndexedDB). Belum ada server, login, atau sinkronisasi antarperangkat.
 - Kode QRIS di layar bayar hanya contoh dan tidak bisa dibayar. Sambungkan penyedia pembayaran Anda.
 - Produk, harga, pelanggan, dan transaksi awal adalah data contoh. Kosongkan lewat Pengaturan.
 - Batas QRIS Rp10.000.000 per transaksi ada di `src/lib/pricing.js`. Tarif PPN bisa diubah di Pengaturan.

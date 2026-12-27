@@ -27,7 +27,7 @@ function Detail({ customer, sales, onClose, onEdit }) {
         </a>
       </p>
       <p className="mt-1 text-soft">Tercatat sejak {formatDate(customer.since)}</p>
-      {customer.note && <p className="mt-4 rounded-ctl bg-surf p-3 text-[#12201c]">{customer.note}</p>}
+      {customer.note && <p className="mt-4 rounded-ctl bg-surf p-3 text-coal">{customer.note}</p>}
 
       <h3 className="wide mt-8 text-lg">Alat yang dibeli di sini</h3>
       {owned.length ? (
@@ -128,7 +128,7 @@ export default function Customers() {
           </Button>
         </Empty>
       ) : (
-        <ul className="border-t border-edge">
+        <ul className="overflow-hidden rounded-panel bg-panel px-3 shadow-soft sm:px-5 [&>li:last-child]:border-b-0">
           {rows.map((c) => (
             <li key={c.id} className="border-b border-line">
               <button
@@ -143,7 +143,7 @@ export default function Customers() {
                 <span className="hidden truncate text-soft md:block">{c.note}</span>
                 <span className="text-right">
                   <span className="block font-semibold">{rupiah(c.spent)}</span>
-                  <span className={`text-sm ${c.owes ? 'font-semibold text-fiesta' : 'text-soft'}`}>
+                  <span className={`text-sm ${c.owes ? 'font-semibold text-alert' : 'text-soft'}`}>
                     {c.owes ? `Sisa DP ${rupiah(c.owes)}` : `${c.sales.length} nota`}
                   </span>
                 </span>

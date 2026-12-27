@@ -1,10 +1,12 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { format } from 'date-fns'
+import { shopStorage } from '../lib/storage'
 import { buildSample } from '../data/sample'
 import { cartTotals, refundedOf, refundValue, shiftCash } from '../lib/pricing'
 
-const uid = () => crypto.randomUUID().slice(0, 8)
+// getRandomValues also works on plain http over the shop network, where randomUUID does not exist.
+const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('')
 const now = () => new Date().toISOString()
 
 const emptyCart = () => ({ lines: [], customerId: null, discount: { type: 'rp', value: 0 }, note: '', tradeIn: null })
@@ -46,6 +48,12 @@ const moveStock = (products, lines, sign) =>
     }
     return { ...p, stock: p.stock + sign * mine.reduce((s, l) => s + l.qty, 0) }
   })
+
+let markLoaded
+/* Resolves once saved data has been read. Rendering earlier could save sample data over the real shop. */
+export const shopLoaded = new Promise((resolve) => {
+  markLoaded = resolve
+})
 
 export const useShop = create(
   persist(
@@ -264,7 +272,8 @@ export const useShop = create(
     {
       name: 'senar-pos',
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => shopStorage),
+      onRehydrateStorage: () => () => markLoaded(),
     },
   ),
 )

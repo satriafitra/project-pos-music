@@ -1,13 +1,15 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { motion } from 'motion/react'
 import { XIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 
 const VARIANTS = {
   main: 'bg-pine text-on-pine hover:brightness-110',
   pay: 'bg-fiesta text-on-fiesta hover:bg-fiesta-deep',
-  line: 'border border-edge text-ink hover:bg-sunken',
+  line: 'border border-edge bg-panel text-ink hover:bg-sunken',
   quiet: 'text-ink hover:bg-sunken',
-  warn: 'border border-fiesta text-fiesta hover:bg-fiesta hover:text-on-fiesta',
+  warn: 'border border-alert text-alert hover:bg-fiesta hover:text-on-fiesta',
 }
 
 export function Button({ variant = 'line', className, icon: Icon, children, ...rest }) {
@@ -15,7 +17,7 @@ export function Button({ variant = 'line', className, icon: Icon, children, ...r
     <button
       type="button"
       className={clsx(
-        'inline-flex min-h-11 items-center justify-center gap-2 rounded-ctl px-4 font-semibold transition-[background-color,filter,transform] duration-150 active:translate-y-px disabled:opacity-50 disabled:active:translate-y-0',
+        'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 font-semibold transition-[background-color,filter,transform] duration-150 active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100',
         VARIANTS[variant],
         className,
       )}
@@ -34,7 +36,7 @@ export function IconButton({ label, icon: Icon, className, size = 20, ...rest })
       aria-label={label}
       title={label}
       className={clsx(
-        'grid size-11 shrink-0 place-items-center rounded-ctl transition-colors hover:bg-sunken active:translate-y-px disabled:opacity-40',
+        'grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-sunken active:scale-95 disabled:opacity-40',
         className,
       )}
       {...rest}
@@ -44,8 +46,9 @@ export function IconButton({ label, icon: Icon, className, size = 20, ...rest })
   )
 }
 
-export function Field({ label, hint, error, children, className }) {
-  const id = useId()
+export function Field({ id: fixedId, label, hint, error, children, className }) {
+  const autoId = useId()
+  const id = fixedId ?? autoId
   const note = error || hint
   return (
     <div className={className}>
@@ -54,7 +57,7 @@ export function Field({ label, hint, error, children, className }) {
       </label>
       {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': note ? `${id}-note` : undefined })}
       {note && (
-        <p id={`${id}-note`} role={error ? 'alert' : undefined} className={clsx('mt-1.5 text-sm', error ? 'text-fiesta' : 'text-soft')}>
+        <p id={`${id}-note`} role={error ? 'alert' : undefined} className={clsx('mt-1.5 text-sm', error ? 'text-alert' : 'text-soft')}>
           {note}
         </p>
       )}
@@ -171,7 +174,7 @@ export function Empty({ title, body, children, className }) {
 
 export function Segmented({ label, options, value, onChange, className }) {
   return (
-    <div role="group" aria-label={label} className={clsx('inline-flex rounded-ctl border border-edge bg-panel p-0.5', className)}>
+    <div role="group" aria-label={label} className={clsx('inline-flex rounded-[24px] border border-edge bg-panel p-0.5', className)}>
       {options.map((o) => (
         <button
           key={o.id}
@@ -179,7 +182,7 @@ export function Segmented({ label, options, value, onChange, className }) {
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
           className={clsx(
-            'min-h-11 flex-1 whitespace-nowrap rounded-[3px] px-3.5 text-sm font-semibold transition-colors',
+            'min-h-11 flex-1 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold transition-colors',
             value === o.id ? 'bg-pine text-on-pine' : 'text-ink hover:bg-sunken',
           )}
         >
@@ -192,25 +195,63 @@ export function Segmented({ label, options, value, onChange, className }) {
 
 const TONES = {
   plain: 'bg-sunken text-ink',
-  done: 'bg-surf text-[#12201c]',
+  done: 'bg-surf text-coal',
   act: 'bg-fiesta text-on-fiesta',
 }
 export function Tag({ tone = 'plain', children }) {
   return (
-    <span className={clsx('inline-block whitespace-nowrap rounded-[3px] px-2 py-0.5 text-[13px] font-semibold', TONES[tone])}>
+    <span className={clsx('inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-semibold', TONES[tone])}>
       {children}
     </span>
   )
 }
 
+// Every page opens on its own record sleeve: one palette colour, the stripes, and something from the shop floor.
+const SLEEVES = {
+  '/transaksi': { bg: 'bg-rust text-white', art: 'efek', at: 'right-16 -bottom-10 h-44', rings: { '--r3': '#8a2b13', '--r4': '#4a2c1a' } },
+  '/servis': { bg: 'bg-amber text-coal', art: 'ampli', at: 'right-8 -bottom-1 h-32', rings: { '--r2': '#4e7145', '--r4': '#13341e' } },
+  '/produk': { bg: 'bg-fern text-white', art: 'elektrik', at: '-right-6 bottom-2 h-32', rings: {} },
+  '/pelanggan': { bg: 'bg-sienna text-white', art: 'akustik', at: '-right-4 bottom-2 h-30', rings: { '--r4': '#4e7145' } },
+  '/ringkasan': { bg: 'bg-green text-cream', art: 'tele-52-s', at: '-right-10 -bottom-2 h-36', rings: {} },
+  '/laporan': { bg: 'bg-cocoa text-cream', art: 'bass', at: 'right-4 -bottom-8 h-44', rings: { '--r4': '#4e7145' } },
+}
+
 export function PageHead({ title, note, children }) {
+  const { pathname } = useLocation()
+  const sleeve = SLEEVES[pathname] ?? { bg: 'bg-green text-cream', rings: {} }
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-      <div className="min-w-0">
-        <h1 className="wide text-[clamp(1.6rem,1.1rem+1.6vw,2.3rem)]">{title}</h1>
-        {note && <p className="mt-1.5 max-w-[60ch] text-soft">{note}</p>}
+    <div className={clsx('relative mb-8 overflow-hidden rounded-panel px-5 py-6 sm:px-8 md:min-h-40', sleeve.bg)}>
+      <motion.div
+        aria-hidden="true"
+        className="rings absolute inset-y-0 right-0 hidden w-96 origin-bottom-right [--u:34px] md:block"
+        style={sleeve.rings}
+        initial={{ scale: 0.4 }}
+        animate={{ scale: 1 }}
+        transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}
+      />
+      {sleeve.art ? (
+        <motion.img
+          src={`/cut/${sleeve.art}.webp`}
+          alt=""
+          className={clsx('absolute hidden w-auto max-w-none drop-shadow-[0_10px_10px_rgb(42_26_17/0.35)] md:block', sleeve.at)}
+          initial={{ x: 60 }}
+          animate={{ x: 0 }}
+          transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}
+        />
+      ) : (
+        <motion.span
+          aria-hidden="true"
+          className="vinyl absolute -bottom-14 right-10 hidden size-48 md:block"
+          initial={{ rotate: -160 }}
+          animate={{ rotate: 0 }}
+          transition={{ duration: 1.1, ease: [0.2, 0.8, 0.2, 1] }}
+        />
+      )}
+      <div className="relative md:max-w-[calc(100%-20rem)]">
+        <h1 className="wide text-[clamp(2rem,1.4rem+2vw,3.1rem)]">{title}</h1>
+        {note && <p className="mt-1.5 max-w-[60ch]">{note}</p>}
+        {children && <div className="sleeve-actions mt-4 flex flex-wrap gap-2">{children}</div>}
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
   )
 }

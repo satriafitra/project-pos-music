@@ -7,7 +7,7 @@ export default function PhotoCredits() {
     <div className="mx-auto max-w-[1100px] px-4 py-6 sm:py-8 xl:px-6">
       <PageHead
         title="Kredit foto"
-        note="Semua foto berlisensi terbuka dari Wikimedia Commons dan Flickr. Foto diperkecil, sebagian dipangkas, dan diubah ke WebP."
+        note="Semua foto berlisensi terbuka dari Wikimedia Commons dan Flickr. Foto diperkecil, sebagian dipangkas atau dihapus latarnya, dan diubah ke WebP."
       />
       <ul className="grid gap-x-8 sm:grid-cols-2">
         {Object.entries(PHOTOS).map(([id, p]) => (

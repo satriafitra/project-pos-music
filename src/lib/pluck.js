@@ -38,9 +38,14 @@ function ready() {
   return true
 }
 
-export function pluck(index = 0) {
-  if (ready()) play(OPEN_STRINGS[index % 6], 0, 0.16)
+// Sound is a garnish: a computer without a working audio device must never block the till.
+const quietly = (fn) => {
+  try {
+    if (ready()) fn()
+  } catch {
+    // no audio device
+  }
 }
-export function strum() {
-  if (ready()) E_MAJOR.forEach((f, i) => play(f, i * 0.045, 0.12))
-}
+
+export const pluck = (index = 0) => quietly(() => play(OPEN_STRINGS[index % 6], 0, 0.16))
+export const strum = () => quietly(() => E_MAJOR.forEach((f, i) => play(f, i * 0.045, 0.12)))

@@ -104,7 +104,7 @@ export default function PayDialog({ due, title = 'Pembayaran', allowDeposit, dep
           {method === 'qris' && (
             <div className="flex flex-wrap items-center gap-5">
               <div className="rounded-ctl bg-white p-3">
-                <QRCodeSVG value={`CONTOH-BUKAN-QRIS|${amount}`} size={148} fgColor="#12201c" title="Kode QR contoh" />
+                <QRCodeSVG value={`CONTOH-BUKAN-QRIS|${amount}`} size={148} fgColor="#2a1a11" title="Kode QR contoh" />
               </div>
               <p className="min-w-40 flex-1 text-soft">
                 Kode QR contoh, tidak bisa dibayar. Sambungkan penyedia QRIS toko Anda untuk memakai kode asli.

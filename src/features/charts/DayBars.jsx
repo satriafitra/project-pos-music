@@ -42,7 +42,7 @@ export default function DayBars({ data, height = 200 }) {
                   initial={{ scaleY: 0 }}
                   animate={{ scaleY: 1 }}
                   transition={{ duration: 0.4, delay: Math.min(i * 0.02, 0.4), ease: [0.2, 0.8, 0.2, 1] }}
-                  className={clsx('w-full max-w-6 origin-bottom rounded-t-[4px] bg-pine transition-opacity', focus != null && focus !== i && 'opacity-45')}
+                  className={clsx('w-full max-w-7 origin-bottom rounded-t-full transition-colors', shown === d ? 'bg-rust' : 'bg-fern')}
                   style={{ height: `${(d.value / top) * 100}%`, minHeight: d.value > 0 ? 2 : 0 }}
                 />
               </button>
@@ -76,7 +76,7 @@ export function RankBars({ rows, format = rupiah }) {
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
               transition={{ duration: 0.45, delay: i * 0.05, ease: [0.2, 0.8, 0.2, 1] }}
-              className="h-full min-w-0.5 origin-left rounded-r-[4px] bg-pine"
+              className="h-full min-w-0.5 origin-left rounded-r-full bg-rust"
               style={{ width: `${(Math.max(0, r.value) / max) * 100}%` }}
             />
           </div>

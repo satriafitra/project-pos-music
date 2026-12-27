@@ -123,11 +123,11 @@ export default function Service() {
                       setOver(null)
                       setDrag(null)
                     }}
-                    className={clsx('rounded-panel lg:-m-2 lg:min-h-96 lg:p-2', tab !== stage.id && 'max-lg:hidden', over === stage.id && drag && 'bg-sunken outline-2 outline-dashed outline-pine')}
+                    className={clsx('rounded-panel lg:min-h-96 lg:bg-sunken lg:p-3', tab !== stage.id && 'max-lg:hidden', over === stage.id && drag && 'outline-2 outline-dashed outline-pine')}
                   >
-                    <h2 className="mb-3 hidden items-baseline justify-between border-b-2 border-ink pb-2 font-semibold lg:flex">
+                    <h2 className="mb-3 hidden items-center justify-between px-2 pt-1 font-semibold lg:flex">
                       {stage.label}
-                      <span className="text-soft">{list.length}</span>
+                      <span className="grid size-7 place-items-center rounded-full bg-pine text-sm text-on-pine">{list.length}</span>
                     </h2>
                     <ul className="space-y-3">
                       {list.map((j) => (

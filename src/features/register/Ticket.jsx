@@ -13,6 +13,7 @@ import clsx from 'clsx'
 import { Button, Confirm, Field, IconButton, MoneyInput, Segmented } from '../../components/ui'
 import Money from '../../components/Money'
 import Strings from '../../components/Strings'
+import Vinyl from '../../components/Vinyl'
 import { rupiah } from '../../lib/format'
 import { cartTotals, lineGross, lineTotal } from '../../lib/pricing'
 import { useShop } from '../../store/useShop'
@@ -142,7 +143,8 @@ export default function Ticket({ onPay, className }) {
 
   return (
     <section aria-label="Nota" className={clsx('flex min-h-0 flex-col bg-panel', className)}>
-      <div className="flex items-center gap-1 border-b border-line py-2 pl-5 pr-2">
+      <div aria-hidden="true" className="stripes h-3.5 shrink-0" />
+      <div className="flex items-center gap-1 py-2 pl-5 pr-3">
         <button
           type="button"
           onClick={() => setDialog('customer')}
@@ -159,9 +161,10 @@ export default function Ticket({ onPay, className }) {
 
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-5">
         {empty ? (
-          <div className="py-10">
-            <p className="wide text-lg">Nota kosong</p>
-            <p className="mt-1 text-soft">Ketuk barang di katalog, atau pindai barcode dari kolom cari.</p>
+          <div className="flex flex-col items-center py-8 text-center">
+            <Vinyl className="size-44 max-h-[26vh] max-w-[26vh]" />
+            <p className="wide mt-6 text-2xl">Nota kosong</p>
+            <p className="mt-1 max-w-64 text-soft">Ketuk barang di katalog, atau pindai barcode dari kolom cari.</p>
           </div>
         ) : (
           <ul>
@@ -184,7 +187,11 @@ export default function Ticket({ onPay, className }) {
         )}
       </div>
 
-      <Strings trigger={ring.n} index={ring.index} strum={ring.strum} className="w-full shrink-0 text-pine" />
+      <div className="relative shrink-0">
+        <Strings trigger={ring.n} index={ring.index} strum={ring.strum} className="w-full text-pine" />
+        <span aria-hidden="true" className="absolute -left-3.5 top-1/2 hidden size-7 -translate-y-1/2 rounded-full bg-paper lg:block" />
+        <span aria-hidden="true" className="absolute -right-3.5 top-1/2 hidden size-7 -translate-y-1/2 rounded-full bg-paper lg:block" />
+      </div>
 
       <div className="px-5 pb-5">
         <div className="flex flex-wrap gap-x-1">
@@ -217,7 +224,7 @@ export default function Ticket({ onPay, className }) {
         </dl>
         <div className="mt-3 flex items-baseline justify-between gap-3">
           <span className="font-semibold">Total</span>
-          <Money value={totals.due} className="wide text-[clamp(1.5rem,1.2rem+1vw,2rem)]" />
+          <Money value={totals.due} className="wide text-[clamp(1.7rem,1.3rem+1vw,2.3rem)]" />
         </div>
         <Button variant="pay" className="mt-3 min-h-14! w-full text-lg" disabled={empty} onClick={onPay}>
           Bayar{totals.count > 0 && ` ${totals.count} barang`}

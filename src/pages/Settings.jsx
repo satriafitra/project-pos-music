@@ -21,7 +21,7 @@ const TAX_MODE = [
 
 function Block({ title, note, children }) {
   return (
-    <section className="grid gap-x-12 gap-y-4 border-t border-line py-8 md:grid-cols-[260px_minmax(0,1fr)]">
+    <section className="mb-5 grid gap-x-12 gap-y-4 rounded-panel bg-panel p-5 shadow-soft sm:p-7 md:grid-cols-[240px_minmax(0,1fr)]">
       <div>
         <h2 className="wide text-lg">{title}</h2>
         {note && <p className="mt-1 text-soft">{note}</p>}
@@ -118,7 +118,7 @@ export default function Settings() {
           <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Berkas cadangan" onChange={pickFile} />
         </div>
         {importError && (
-          <p role="alert" className="text-fiesta">
+          <p role="alert" className="text-alert">
             {importError}
           </p>
         )}
@@ -157,7 +157,7 @@ export default function Settings() {
         </div>
       </Block>
 
-      <p className="border-t border-line pt-6">
+      <p className="px-2 pt-3">
         <Link to="/kredit-foto" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
           Lihat kredit dan lisensi foto
         </Link>

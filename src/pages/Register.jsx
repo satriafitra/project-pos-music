@@ -6,6 +6,8 @@ import { Link } from 'react-router-dom'
 import { Button, Dialog, Empty } from '../components/ui'
 import Money from '../components/Money'
 import Photo from '../components/Photo'
+import CategoryBar from '../features/register/CategoryBar'
+import Greeting from '../features/register/Greeting'
 import Ticket from '../features/register/Ticket'
 import PayDialog from '../features/register/PayDialog'
 import DoneDialog from '../features/register/DoneDialog'
@@ -35,31 +37,40 @@ function PhotoTile({ product, inCart, onAdd }) {
         type="button"
         disabled={out}
         onClick={() => onAdd(product, img.current)}
-        className="group block w-full text-left disabled:opacity-55"
+        className="group relative flex size-full flex-col rounded-[30px] bg-panel p-2.5 pb-4 text-left shadow-soft transition-transform duration-200 enabled:hover:-translate-y-1.5 enabled:active:scale-[0.98] disabled:opacity-55"
       >
-        <div className="relative overflow-hidden rounded-panel">
+        <span className="relative block w-full">
           <Photo
             id={product.photo}
             category={product.category}
             imgRef={img}
             sizes="(min-width: 1280px) 240px, (min-width: 640px) 30vw, 45vw"
-            className="aspect-[4/5] w-full [&_img]:group-enabled:group-hover:scale-105"
+            className="aspect-[5/6] w-full rounded-b-[20px] rounded-t-[999px] [&_img]:group-enabled:group-hover:scale-105"
           />
+          {!out && (
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-3 right-2 grid size-10 place-items-center rounded-full bg-rust text-white ring-4 ring-panel transition-transform duration-300 group-hover:rotate-90"
+            >
+              <PlusIcon weight="bold" size={18} />
+            </span>
+          )}
           {inCart > 0 && (
             <motion.span
               key={inCart}
               initial={{ scale: 1.5 }}
               animate={{ scale: 1 }}
-              className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-pine font-bold text-on-pine"
+              className="absolute right-0 top-0 grid size-9 place-items-center rounded-full bg-pine font-bold text-on-pine ring-4 ring-panel"
             >
               <span className="sr-only">Di nota: </span>
               {inCart}
             </motion.span>
           )}
-        </div>
-        <span className="mt-2 block font-semibold leading-snug group-enabled:group-hover:underline">{product.name}</span>
-        <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-          <span>{rupiah(product.price)}</span>
+        </span>
+        <span className="mt-3 block px-1.5 text-sm text-soft">{product.brand}</span>
+        <span className="block px-1.5 font-semibold leading-snug">{product.name}</span>
+        <span className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 px-1.5 pt-2">
+          <span className="wide text-[19px]">{rupiah(product.price)}</span>
           <span className={clsx('slim text-sm', product.stock - inCart <= product.minStock ? 'font-semibold text-ink' : 'text-soft')}>
             {stockNote(product, inCart)}
           </span>
@@ -69,25 +80,29 @@ function PhotoTile({ product, inCart, onAdd }) {
   )
 }
 
-function QuickRow({ product, inCart, onAdd }) {
+function QuickPick({ product, inCart, onAdd }) {
   const out = product.stock - inCart <= 0
   return (
-    <li>
+    <li className="w-60 shrink-0 sm:w-auto">
       <button
         type="button"
         disabled={out}
         onClick={() => onAdd(product)}
-        className="flex min-h-14 w-full items-center gap-3 border-b border-line px-2 text-left hover:bg-sunken active:bg-surf active:text-[#12201c] disabled:opacity-55"
+        className="group relative flex size-full min-h-18 items-center gap-3 rounded-[22px] bg-panel py-2.5 pl-2.5 pr-4 text-left shadow-soft transition-transform duration-200 enabled:hover:-translate-y-1 enabled:active:scale-[0.98] disabled:opacity-55"
       >
-        <PlusIcon weight="bold" size={16} aria-hidden="true" className="shrink-0" />
-        <span className="min-w-0 flex-1 py-1.5">
-          <span className="block font-semibold leading-snug">{product.name}</span>
-          <span className="slim text-sm text-soft">
-            {stockNote(product, inCart)}
-            {inCart > 0 && `, ${inCart} di nota`}
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-amber text-coal transition-transform duration-300 group-enabled:group-hover:rotate-90">
+          {inCart > 0 ? <span className="font-bold group-hover:-rotate-90">{inCart}</span> : <PlusIcon weight="bold" size={17} />}
+        </span>
+        <span className="min-w-0">
+          <span className="block font-semibold leading-tight">{product.name}</span>
+          <span className="text-sm">
+            <span className="font-bold">{rupiah(product.price)}</span>{' '}
+            <span className="slim text-soft">
+              {stockNote(product, inCart)}
+              {inCart > 0 && <span className="sr-only">, {inCart} di nota</span>}
+            </span>
           </span>
         </span>
-        <span className="shrink-0">{rupiah(product.price)}</span>
       </button>
     </li>
   )
@@ -187,45 +202,29 @@ export default function Register() {
   }
 
   return (
-    <div className="lg:grid lg:h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
+    <div className="lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_370px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="thin-scroll min-w-0 pb-24 lg:overflow-y-auto lg:pb-10">
-        <div className="sticky top-14 z-20 bg-paper px-4 pt-4 lg:top-0 xl:px-6">
-          <h1 className="sr-only">Kasir</h1>
+        <h1 className="sr-only">Kasir</h1>
+        <div className="px-4 pt-4 xl:px-6">
+          <Greeting />
+        </div>
+        <div className="sticky top-[3.875rem] z-20 bg-paper px-4 pt-4 lg:top-0 xl:px-6">
           <form role="search" onSubmit={submitSearch} className="relative">
             <label htmlFor="cari" className="sr-only">
               Cari barang, SKU, atau nomor seri
             </label>
-            <MagnifyingGlassIcon weight="bold" size={20} aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5" />
+            <MagnifyingGlassIcon weight="bold" size={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-3.5" />
             <input
               id="cari"
               ref={search}
-              className="field min-h-12! pl-10!"
+              className="field min-h-12! rounded-full! pl-12!"
               autoComplete="off"
               placeholder="Cari nama, SKU, atau nomor seri"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </form>
-          <div className="relative -mx-4 xl:-mx-6">
-            <div role="group" aria-label="Kategori" className="flex overflow-x-auto border-b border-line px-2 [scrollbar-width:none] xl:px-4">
-              {[{ id: 'semua', label: 'Semua' }, ...CATEGORIES].map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={category === c.id}
-                  onClick={() => setCategory(c.id)}
-                  className={clsx(
-                    'relative min-h-12 shrink-0 px-3 transition-colors',
-                    category === c.id ? 'font-bold' : 'text-soft hover:text-ink',
-                  )}
-                >
-                  {c.label}
-                  {category === c.id && <motion.span layoutId="cat-string" className="absolute inset-x-2 bottom-0 h-[3px] bg-pine" />}
-                </button>
-              ))}
-            </div>
-            <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-paper to-transparent sm:hidden" />
-          </div>
+          <CategoryBar value={category} onChange={setCategory} />
         </div>
 
         <div className="px-4 pt-5 xl:px-6">
@@ -247,34 +246,34 @@ export default function Register() {
               </Button>
             </Empty>
           ) : (
-            <div className={clsx(pictured.length > 0 && quick.length > 0 && 'xl:grid xl:grid-cols-[minmax(0,1fr)_290px] xl:gap-7')}>
-              {quick.length > 0 && (
-                <section aria-label="Aksesori" className={clsx('mb-8', pictured.length > 0 && 'xl:order-last')}>
-                  <h2 className="wide mb-2 text-lg">Aksesori</h2>
-                  <ul className={clsx('grid gap-x-6 border-t border-line sm:grid-cols-2', pictured.length > 0 && 'xl:grid-cols-1')}>
-                    {quick.map((p) => (
-                      <QuickRow key={p.id} product={p} inCart={inCart.get(p.id) ?? 0} onAdd={add} />
-                    ))}
-                  </ul>
-                </section>
-              )}
+            <>
               {pictured.length > 0 && (
                 <section aria-label="Alat musik">
-                  <h2 className="wide mb-3 text-lg">{category === 'semua' ? 'Alat musik' : CATEGORIES.find((c) => c.id === category).label}</h2>
-                  <ul className={clsx('grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 2xl:grid-cols-4', !quick.length && 'xl:grid-cols-4')}>
+                  <h2 className="wide mb-3 text-2xl">{category === 'semua' ? 'Alat musik' : CATEGORIES.find((c) => c.id === category).label}</h2>
+                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(185px,1fr))] sm:gap-5">
                     {pictured.map((p) => (
                       <PhotoTile key={p.id} product={p} inCart={inCart.get(p.id) ?? 0} onAdd={add} />
                     ))}
                   </ul>
                 </section>
               )}
-            </div>
+              {quick.length > 0 && (
+                <section aria-label="Aksesori" className={clsx(pictured.length > 0 && 'mt-10')}>
+                  <h2 className="wide mb-3 text-2xl">Aksesori</h2>
+                  <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-3 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(215px,1fr))] sm:overflow-visible sm:px-0 sm:pb-0">
+                    {quick.map((p) => (
+                      <QuickPick key={p.id} product={p} inCart={inCart.get(p.id) ?? 0} onAdd={add} />
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </>
           )}
         </div>
       </div>
 
-      <div className="hidden min-h-0 border-l border-line lg:flex" data-cart-target>
-        <Ticket className="w-full" onPay={() => setPaying(true)} />
+      <div className="hidden min-h-0 py-4 pr-4 lg:flex" data-cart-target>
+        <Ticket className="w-full overflow-hidden rounded-[30px] shadow-soft" onPay={() => setPaying(true)} />
       </div>
 
       <AnimatePresence>
@@ -290,7 +289,7 @@ export default function Register() {
               type="button"
               data-cart-target
               onClick={() => setTicketOpen(true)}
-              className="flex min-h-13 w-full items-center justify-between rounded-ctl bg-pine px-4 font-semibold text-on-pine"
+              className="flex min-h-13 w-full items-center justify-between rounded-full bg-pine px-6 font-semibold text-on-pine"
             >
               <span>Lihat nota, {totals.count} barang</span>
               <Money value={totals.due} />

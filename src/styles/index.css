@@ -1,42 +1,48 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource/caprasimo/latin-400.css';
 
+@custom-variant tight (@media (max-height: 980px));
+@custom-variant short (@media (max-height: 820px));
+@custom-variant shorter (@media (max-height: 700px));
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 :root {
-  --paper: #edf3f0;
+  --paper: #fbf5ea;
   --panel: #ffffff;
-  --sunken: #dfe9e4;
-  --ink: #12201c;
-  --ink-soft: #4b5d57;
-  --line: #ced9d4;
-  --edge: #6c8078;
-  --pine: #0f4a3e;
-  --on-pine: #ffffff;
-  --surf: #bfe0d4;
-  --fiesta: #ba2e1a;
-  --fiesta-deep: #9a2413;
+  --sunken: #f3e7d3;
+  --ink: #2a1a11;
+  --ink-soft: #6a5445;
+  --line: #e8dac3;
+  --edge: #94775c;
+  --pine: #13341e;
+  --on-pine: #fff8ec;
+  --surf: #f6c877;
+  --fiesta: #c4501b;
+  --fiesta-deep: #8a2b13;
   --on-fiesta: #ffffff;
-  --bar: #12201c;
-  --on-bar: #e6efeb;
-  --on-bar-soft: #a3b8b0;
+  --alert: #8a2b13;
+  --bar: #13341e;
+  --on-bar: #fff4e0;
+  --on-bar-soft: #c9d3b8;
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --paper: #0d1614;
-  --panel: #15211e;
-  --sunken: #1d2c28;
-  --ink: #e6efeb;
-  --ink-soft: #a3b8b0;
-  --line: #2a3b36;
-  --edge: #6b8179;
-  --pine: #8fcfbb;
-  --on-pine: #0d1614;
-  --fiesta: #f2705b;
-  --fiesta-deep: #ff8a77;
-  --on-fiesta: #1c0703;
-  --bar: #080f0d;
+  --paper: #17110c;
+  --panel: #241a13;
+  --sunken: #33261b;
+  --ink: #fbf0df;
+  --ink-soft: #cbb69f;
+  --line: #3f3025;
+  --edge: #93795f;
+  --pine: #eb9c35;
+  --on-pine: #23150a;
+  --fiesta: #e8743c;
+  --fiesta-deep: #f39364;
+  --on-fiesta: #1d0d04;
+  --alert: #f5a06b;
+  --bar: #0e2616;
   color-scheme: dark;
 }
 
@@ -54,13 +60,24 @@
   --color-fiesta: var(--fiesta);
   --color-fiesta-deep: var(--fiesta-deep);
   --color-on-fiesta: var(--on-fiesta);
+  --color-alert: var(--alert);
+  --color-green: #13341e;
+  --color-fern: #4e7145;
+  --color-amber: #eb9c35;
+  --color-rust: #c4501b;
+  --color-sienna: #8a2b13;
+  --color-cocoa: #4a2c1a;
+  --color-cream: #fff4e0;
+  --color-coal: #2a1a11;
   --color-bar: var(--bar);
   --color-on-bar: var(--on-bar);
   --color-on-bar-soft: var(--on-bar-soft);
   --font-sans: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
-  --radius-ctl: 4px;
-  --radius-panel: 10px;
-  --shadow-lift: 0 18px 50px -12px rgb(8 20 16 / 0.45);
+  --font-display: 'Caprasimo', 'Archivo Variable', Georgia, serif;
+  --radius-ctl: 14px;
+  --radius-panel: 26px;
+  --shadow-lift: 0 18px 50px -12px rgb(42 26 17 / 0.45);
+  --shadow-soft: 0 10px 24px -14px rgb(74 44 26 / 0.45);
 }
 
 @layer base {
@@ -93,15 +110,38 @@
   }
   ::selection {
     background: var(--surf);
-    color: #12201c;
+    color: #2a1a11;
   }
 }
 
 @utility wide {
-  font-stretch: 125%;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.1;
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.12;
+}
+/* Seventies stripes: quarter circles that grow out of a corner. Set --at for the corner and --u for the band width. */
+@utility rings {
+  --b: var(--u, 26px);
+  background-image: radial-gradient(
+    circle at var(--at, 100% 100%),
+    var(--r1, #fff4e0) calc(var(--b) * 1.6),
+    var(--r2, #eb9c35) calc(var(--b) * 1.6 + 0.6px) calc(var(--b) * 2.6),
+    var(--r3, #c4501b) calc(var(--b) * 2.6 + 0.6px) calc(var(--b) * 3.6),
+    var(--r4, #8a2b13) calc(var(--b) * 3.6 + 0.6px) calc(var(--b) * 4.6),
+    transparent calc(var(--b) * 4.6 + 0.6px)
+  );
+}
+@utility stripes {
+  background-image: linear-gradient(#eb9c35 33.3%, #c4501b 33.3% 66.6%, #8a2b13 66.6%);
+}
+@utility vinyl {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #fff4e0 3.5%, transparent 4%),
+    radial-gradient(circle at 50% 50%, transparent 33%, #2a1a11 33.5% 35%, transparent 35.5%),
+    radial-gradient(circle, #c4501b 20%, #eb9c35 20.5% 33%, transparent 33.5%),
+    conic-gradient(from 15deg, rgb(255 244 224 / 0.22), transparent 14% 44%, rgb(255 244 224 / 0.22) 54%, transparent 68%),
+    repeating-radial-gradient(circle, #20140d 0 2px, #35241a 2.5px 4px);
 }
 @utility slim {
   font-stretch: 80%;
@@ -124,6 +164,26 @@
 }
 
 
+/* Banner colours are the same in both themes, so the controls on them keep their light-theme colours too. */
+.sleeve-actions {
+  --panel: #ffffff;
+  --sunken: #f3e7d3;
+  --ink: #2a1a11;
+  --edge: #94775c;
+  --pine: #13341e;
+  --on-pine: #fff8ec;
+  --fiesta: #c4501b;
+  --fiesta-deep: #8a2b13;
+  --on-fiesta: #ffffff;
+}
+
+/* The opening form is a hang tag tied to the guitar neck: cut corners, a punched hole, one swing on arrival. */
+.tag {
+  --cut: 26px;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%, 0 var(--cut));
+}
+.tag-shadow { filter: drop-shadow(0 14px 18px rgb(10 14 6 / 0.35)); }
+
 .sheet {
   border: 0;
   padding: 0;
@@ -134,14 +194,14 @@
   box-shadow: var(--shadow-lift);
 }
 .sheet::backdrop {
-  background: rgb(6 16 13 / 0.62);
+  background: rgb(24 14 8 / 0.62);
   animation: fade 180ms ease-out;
 }
 .sheet-center {
   margin: auto;
   width: min(calc(100vw - 24px), var(--sheet-w, 520px));
   max-height: calc(100dvh - 24px);
-  border-radius: 10px;
+  border-radius: 26px;
   animation: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .sheet-side {

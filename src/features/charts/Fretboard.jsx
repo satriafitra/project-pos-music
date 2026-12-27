@@ -29,15 +29,15 @@ export default function Fretboard({ cells }) {
       </p>
       <div className="thin-scroll overflow-x-auto">
         <div className="min-w-[720px]">
-          <div className="relative ml-28 rounded-r-[4px] border-l-[6px] border-ink bg-sunken">
+          <div className="relative ml-28 rounded-r-[18px] border-l-[8px] border-[#f1ddb4] bg-[#5a2f1c]">
             <div className="grid grid-cols-12">
               {HOURS.map((h, i) => (
-                <div key={h} className="relative h-72 border-r-2 border-edge/50">
-                  {INLAYS.has(i + 1) && <span aria-hidden="true" className="absolute left-1/2 top-1/2 size-3.5 -translate-1/2 rounded-full bg-panel" />}
+                <div key={h} className="relative h-72 border-r-2 border-[#d9c3a0]/45 last:border-r-0">
+                  {INLAYS.has(i + 1) && <span aria-hidden="true" className="absolute left-1/2 top-1/2 size-3.5 -translate-1/2 rounded-full bg-[#f1ddb4]/35" />}
                   {i === 11 && (
                     <>
-                      <span aria-hidden="true" className="absolute left-1/2 top-1/3 size-3.5 -translate-1/2 rounded-full bg-panel" />
-                      <span aria-hidden="true" className="absolute left-1/2 top-2/3 size-3.5 -translate-1/2 rounded-full bg-panel" />
+                      <span aria-hidden="true" className="absolute left-1/2 top-1/3 size-3.5 -translate-1/2 rounded-full bg-[#f1ddb4]/35" />
+                      <span aria-hidden="true" className="absolute left-1/2 top-2/3 size-3.5 -translate-1/2 rounded-full bg-[#f1ddb4]/35" />
                     </>
                   )}
                 </div>
@@ -47,7 +47,7 @@ export default function Fretboard({ cells }) {
               {CATEGORIES.map((c, row) => (
                 <div key={c.id} className="relative grid grid-cols-12 items-center">
                   <span className="absolute right-full mr-4 w-24 text-right text-sm font-semibold leading-tight">{c.label}</span>
-                  <span aria-hidden="true" className="absolute inset-x-0 top-1/2 -translate-y-1/2 bg-edge" style={{ height: GAUGES[row] }} />
+                  <span aria-hidden="true" className="absolute inset-x-0 top-1/2 -translate-y-1/2 bg-[#d9c3a0]/70" style={{ height: GAUGES[row] }} />
                   {HOURS.map((h, i) => {
                     const key = `${c.id}-${h}`
                     const cell = cells.get(key)
@@ -69,7 +69,7 @@ export default function Fretboard({ cells }) {
                           initial={{ scale: 0 }}
                           animate={{ scale: 1 }}
                           transition={{ delay: 0.1 + i * 0.045, type: 'spring', stiffness: 380, damping: 22 }}
-                          className={clsx('rounded-full bg-pine ring-2 ring-sunken', focus === key && 'outline-2 outline-offset-2 outline-ink')}
+                          className={clsx('rounded-full bg-amber ring-2 ring-[#5a2f1c]', focus === key && 'outline-2 outline-offset-2 outline-cream')}
                           style={{ width: size, height: size }}
                         />
                       </button>
@@ -79,7 +79,7 @@ export default function Fretboard({ cells }) {
               ))}
             </div>
           </div>
-          <div className="ml-28 grid grid-cols-12 border-l-[6px] border-transparent pt-2 text-center text-sm text-soft" aria-hidden="true">
+          <div className="ml-28 grid grid-cols-12 border-l-[8px] border-transparent pt-2 text-center text-sm text-soft" aria-hidden="true">
             {HOURS.map((h) => (
               <span key={h}>{pad(h)}</span>
             ))}

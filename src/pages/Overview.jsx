@@ -65,8 +65,8 @@ export default function Overview() {
         {isSample && <Tag>Memakai data contoh</Tag>}
       </PageHead>
 
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <section aria-labelledby="omzet">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <section aria-labelledby="omzet" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">
           <h2 id="omzet" className="text-lg font-semibold">
             Omzet hari ini
           </h2>
@@ -84,7 +84,7 @@ export default function Overview() {
           )}
         </section>
 
-        <section aria-labelledby="tindak">
+        <section aria-labelledby="tindak" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">
           <h2 id="tindak" className="text-lg font-semibold">
             Perlu ditindak{todo.length > 0 && `: ${todo.length}`}
           </h2>
@@ -112,10 +112,10 @@ export default function Overview() {
         </section>
       </div>
 
-      <section aria-labelledby="ramai" className="mt-12 rounded-panel bg-panel p-4 sm:p-6">
+      <section aria-labelledby="ramai" className="mt-6 rounded-panel bg-panel p-5 shadow-soft sm:p-7">
         <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 id="ramai" className="wide text-xl">
+            <h2 id="ramai" className="wide text-2xl">
               Jam berapa barang apa yang laku?
             </h2>
             <p className="mt-1 text-soft">Tiap fret satu jam, tiap senar satu kategori. Makin besar titik, makin banyak barang terjual.</p>
@@ -138,13 +138,13 @@ export default function Overview() {
 
       {best.length > 0 && (
         <section aria-labelledby="laris" className="mt-12">
-          <h2 id="laris" className="wide mb-4 text-xl">
+          <h2 id="laris" className="wide mb-4 text-2xl">
             Penyumbang omzet terbesar, {range} hari
           </h2>
           <ol className="grid gap-5 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]">
             {best.map((g, i) => (
               <li key={g.key} className={i === 0 ? 'sm:col-span-2 lg:col-span-1' : ''}>
-                <Photo id={g.sample.photo} alt="" category={g.sample.category} sizes="(min-width: 1024px) 30vw, 90vw" className="h-56 rounded-panel lg:h-72" />
+                <Photo id={g.sample.photo} alt="" category={g.sample.category} sizes="(min-width: 1024px) 30vw, 90vw" className="h-56 rounded-b-[20px] rounded-t-[999px] lg:h-72" />
                 <p className={i === 0 ? 'wide mt-3 text-lg' : 'mt-3 font-semibold'}>{g.sample.name}</p>
                 <p>{rupiah(g.revenue)}</p>
                 <p className="text-sm text-soft">

@@ -106,7 +106,7 @@ export default function Products() {
           </Empty>
         )
       ) : (
-        <ul className="border-t border-edge">
+        <ul className="overflow-hidden rounded-panel bg-panel px-3 shadow-soft sm:px-5 [&>li:last-child]:border-b-0">
           <li aria-hidden="true" className="slim hidden grid-cols-[56px_minmax(0,1fr)_150px_130px_130px_80px] gap-4 border-b border-line py-2 text-sm text-soft md:grid">
             <span />
             <span>Barang</span>

@@ -59,7 +59,7 @@ export default function CustomerPicker({ onClose }) {
                       patchCart({ customerId: c.id })
                       close()
                     }}
-                    className="flex min-h-13 w-full items-center justify-between gap-3 rounded-ctl px-2 text-left hover:bg-sunken aria-pressed:bg-surf aria-pressed:text-[#12201c]"
+                    className="flex min-h-13 w-full items-center justify-between gap-3 rounded-ctl px-2 text-left hover:bg-sunken aria-pressed:bg-surf aria-pressed:text-coal"
                   >
                     <span className="min-w-0 truncate font-semibold">{c.name}</span>
                     <span className="slim shrink-0">{c.phone}</span>

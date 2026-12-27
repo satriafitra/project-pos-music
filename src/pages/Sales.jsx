@@ -115,7 +115,7 @@ export default function Sales() {
         </Empty>
       ) : (
         <>
-          <ul className="border-t border-edge">
+          <ul className="overflow-hidden rounded-panel bg-panel px-3 shadow-soft sm:px-5 [&>li:last-child]:border-b-0">
             {rows.slice(0, limit).map((s) => (
               <li key={s.id} className="border-b border-line">
                 <button
