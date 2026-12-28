@@ -29,8 +29,10 @@ export const DEFAULT_SETTINGS = {
   priceIncludesTax: true,
   sound: true,
   theme: 'light',
+  bank: { name: '', number: '', holder: '' },
   bankInfo: '',
   codLimit: COD_LIMIT,
+  payHours: 24,
   shipping: [
     { id: 'reguler', label: 'Reguler', eta: '2 sampai 4 hari', fee: 45_000 },
     { id: 'kilat', label: 'Kilat', eta: '1 hari', fee: 95_000 },
@@ -136,7 +138,7 @@ function upgrade(data) {
     reviews: data.reviews ?? (data.isSample ? buildReviews(products, data.sales ?? []) : []),
     ...(data.orders ? {} : { orders: online.orders, sales: [...online.sales, ...data.sales].sort((a, b) => (a.at < b.at ? 1 : -1)) }),
     log: data.log ?? [],
-    settings: { ...DEFAULT_SETTINGS, ...data.settings },
+    settings: { ...DEFAULT_SETTINGS, ...data.settings, bank: { ...DEFAULT_SETTINGS.bank, ...data.settings?.bank } },
   }
 }
 
@@ -307,6 +309,8 @@ export const useShop = create(
           lines,
           shipping,
           voucher,
+          payHours: s.settings.payHours ?? 24,
+          paymentProof: null,
           ppn: s.settings.ppn,
           taxIncluded: s.settings.priceIncludesTax,
           ...totals,
@@ -338,11 +342,17 @@ export const useShop = create(
         set({ reviews: [review, ...s.reviews.filter((r) => r.id !== old?.id)], log: logged(s, 'ulasan', `memberi ${stars} bintang untuk ${line.name}`, `/toko/barang/${productId}`) })
         return true
       },
-      claimPaid: (id) =>
+      claimPaid: (id, proof) =>
         set((s) => {
           const order = s.orders.find((o) => o.id === id)
-          if (order.accountId !== me(s)?.id || order.status !== 'baru') return s
-          return { orders: swap(s.orders, { ...order, claimed: true }), log: logged(s, 'pesanan', `mengabarkan sudah membayar ${order.no}`, `/pesanan?no=${order.no}`) }
+          if (!order || order.accountId !== me(s)?.id || order.status !== 'baru') return s
+          const sender = proof?.sender?.trim() ?? ''
+          const ref = proof?.ref?.trim() ?? ''
+          const paymentProof = sender || ref ? { sender, ref, at: now() } : (order.paymentProof ?? null)
+          return {
+            orders: swap(s.orders, { ...order, claimed: true, paymentProof }),
+            log: logged(s, 'pesanan', `mengabarkan sudah membayar ${order.no}`, `/pesanan?no=${order.no}`),
+          }
         }),
       /* Moves an order one stage on. Paid orders reach the books when packing starts, COD when the buyer has paid the courier. */
       advanceOrder: (id, status, extra) => {

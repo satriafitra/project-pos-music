@@ -105,11 +105,35 @@ export default function Settings() {
             </Field>
           ))}
         </div>
-        <Field label="Batas maksimal COD" hint="Kosongkan atau isi 0 untuk menonaktifkan COD di toko online">
-          {(p) => <MoneyInput {...p} value={settings.codLimit ?? COD_LIMIT} onChange={(codLimit) => updateSettings({ codLimit })} />}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Batas maksimal COD" hint="Kosongkan atau isi 0 untuk menonaktifkan COD">
+            {(p) => <MoneyInput {...p} value={settings.codLimit ?? COD_LIMIT} onChange={(codLimit) => updateSettings({ codLimit })} />}
+          </Field>
+          <Field label="Batas waktu bayar (jam)" hint="Berlaku untuk transfer bank dan QRIS">
+            {(p) => (
+              <input
+                {...p}
+                inputMode="numeric"
+                className="field"
+                value={settings.payHours ?? 24}
+                onChange={(e) => updateSettings({ payHours: Math.min(168, Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 24)) })}
+              />
+            )}
+          </Field>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nama bank" hint="Misalnya BCA, Mandiri, atau BRI">
+            {(p) => <input {...p} className="field" maxLength={40} value={settings.bank?.name ?? ''} onChange={(e) => updateSettings({ bank: { ...settings.bank, name: e.target.value } })} />}
+          </Field>
+          <Field label="Nomor rekening">
+            {(p) => <input {...p} className="field" inputMode="numeric" maxLength={40} value={settings.bank?.number ?? ''} onChange={(e) => updateSettings({ bank: { ...settings.bank, number: e.target.value } })} />}
+          </Field>
+        </div>
+        <Field label="Atas nama rekening">
+          {(p) => <input {...p} className="field" maxLength={80} value={settings.bank?.holder ?? ''} onChange={(e) => updateSettings({ bank: { ...settings.bank, holder: e.target.value } })} />}
         </Field>
-        <Field label="Petunjuk transfer bank" hint="Nama bank, nomor rekening, dan nama pemiliknya">
-          {(p) => <textarea {...p} rows={3} className="field py-2" {...text('bankInfo')} />}
+        <Field label="Catatan transfer (boleh kosong)" hint="Petunjuk tambahan selain bank, nomor rekening, dan pemilik">
+          {(p) => <textarea {...p} rows={2} className="field py-2" {...text('bankInfo')} />}
         </Field>
       </Block>
 

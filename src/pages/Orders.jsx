@@ -95,6 +95,20 @@ function OrderPanel({ order, onClose }) {
         {order.status === 'baru' && prepaid && (
           <div className="rounded-ctl bg-sunken px-4 py-3">
             <p>{order.claimed ? 'Pembeli bilang sudah membayar.' : 'Pembeli belum mengabarkan pembayaran.'} Cocokkan mutasi sebelum mengemas.</p>
+            {order.paymentProof && (order.paymentProof.sender || order.paymentProof.ref) && (
+              <p className="mt-2 rounded-ctl bg-panel px-3 py-2 text-sm">
+                {order.paymentProof.sender && (
+                  <span className="block">
+                    Pengirim: <strong>{order.paymentProof.sender}</strong>
+                  </span>
+                )}
+                {order.paymentProof.ref && (
+                  <span className="block">
+                    Referensi: <strong>{order.paymentProof.ref}</strong>
+                  </span>
+                )}
+              </p>
+            )}
             <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
               <input
                 type="checkbox"

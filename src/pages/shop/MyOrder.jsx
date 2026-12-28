@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { addHours } from 'date-fns'
 import { QRCodeSVG } from 'qrcode.react'
 import { motion } from 'motion/react'
-import { ArrowLeftIcon } from '@phosphor-icons/react'
-import { Button, Confirm, Empty } from '../../components/ui'
+import { ArrowLeftIcon, CopyIcon } from '@phosphor-icons/react'
+import { Button, Confirm, Empty, Field } from '../../components/ui'
 import Strings from '../../components/Strings'
 import { OrderTag } from '../../features/orders/OrderBits'
 import OrderSummary from '../../features/orders/OrderSummary'
@@ -11,7 +12,7 @@ import OrderTrack from '../../features/orders/OrderTrack'
 import CancelDialog from '../../features/orders/CancelDialog'
 import RateItems from '../../features/orders/RateItems'
 import DraftOrder from '../../features/shop/DraftOrder'
-import { friendlyDate, rupiah } from '../../lib/format'
+import { formatDate, friendlyDate, rupiah } from '../../lib/format'
 import { buyerCanCancel, freeStock, groupUnits, isDeferredPay, isPickup, statusLabel } from '../../lib/orders'
 import { methodLabel } from '../../lib/pricing'
 import { variantOf } from '../../lib/variants'
@@ -34,14 +35,45 @@ const NEXT = {
 }
 
 function PayBox({ order }) {
-  const bankInfo = useShop((s) => s.settings.bankInfo)
+  const settings = useShop((s) => s.settings)
   const claimPaid = useShop((s) => s.claimPaid)
   const toast = useUi((s) => s.toast)
+  const [sender, setSender] = useState(order.paymentProof?.sender ?? '')
+  const [ref, setRef] = useState(order.paymentProof?.ref ?? '')
+  const bank = settings.bank ?? {}
+  const hasBank = Boolean(bank.name || bank.number || bank.holder)
+  const deadline = addHours(new Date(order.at), order.payHours ?? settings.payHours ?? 24)
+  const overdue = !order.claimed && Date.now() > deadline.getTime()
+
+  const copy = async (text, label) => {
+    try {
+      await navigator.clipboard.writeText(String(text))
+      toast(`${label} disalin.`)
+    } catch {
+      toast(`${label}: ${text}`)
+    }
+  }
+
   return (
     <section aria-labelledby="bayar" className="rounded-panel bg-amber p-5 text-coal shadow-soft sm:p-7">
-      <h2 id="bayar" className="wide text-2xl">
-        Bayar {rupiah(order.total)}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="bayar" className="wide text-2xl">
+          Bayar {rupiah(order.total)}
+        </h2>
+        <button
+          type="button"
+          onClick={() => copy(order.total, 'Nominal pembayaran')}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-coal/10 px-3.5 text-sm font-semibold text-coal transition-colors hover:bg-coal/20"
+        >
+          <CopyIcon weight="bold" size={16} aria-hidden="true" />
+          Salin nominal
+        </button>
+      </div>
+      <p className="mt-1 text-sm font-semibold">
+        {overdue
+          ? `Batas waktu lewat (${formatDate(deadline, 'd MMM yyyy, HH.mm')}). Hubungi toko sebelum membayar.`
+          : `Batas pembayaran sampai ${formatDate(deadline, 'd MMM yyyy, HH.mm')}.`}
+      </p>
       {order.payment === 'qris' ? (
         <div className="mt-4 flex flex-wrap items-center gap-5">
           <div className="rounded-ctl bg-white p-3">
@@ -49,20 +81,68 @@ function PayBox({ order }) {
           </div>
           <p className="min-w-44 flex-1">Kode QR contoh, tidak bisa dibayar. Penjual perlu menyambungkan penyedia QRIS untuk memakai kode asli.</p>
         </div>
+      ) : hasBank ? (
+        <div className="mt-4 rounded-ctl bg-cream/90 px-4 py-3.5 text-coal">
+          {bank.name && <p className="text-sm font-semibold">{bank.name}</p>}
+          {bank.number && (
+            <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
+              <p className="wide text-xl tracking-wide">{bank.number}</p>
+              <button
+                type="button"
+                onClick={() => copy(bank.number, 'Nomor rekening')}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-coal/10 px-3 text-sm font-semibold text-coal transition-colors hover:bg-coal/20"
+              >
+                <CopyIcon weight="bold" size={15} aria-hidden="true" />
+                Salin rekening
+              </button>
+            </div>
+          )}
+          {bank.holder && <p className="mt-0.5 text-sm">a.n. {bank.holder}</p>}
+          {settings.bankInfo && <p className="mt-2 whitespace-pre-line border-t border-coal/15 pt-2 text-sm">{settings.bankInfo}</p>}
+        </div>
       ) : (
-        <p className="mt-2 whitespace-pre-line">{bankInfo || 'Penjual belum mengisi rekening di Pengaturan. Di toko contoh ini tidak ada uang yang perlu ditransfer.'}</p>
+        <p className="mt-2 whitespace-pre-line">{settings.bankInfo || 'Penjual belum mengisi rekening di Pengaturan. Di toko contoh ini tidak ada uang yang perlu ditransfer.'}</p>
       )}
-      <button
-        type="button"
-        disabled={order.claimed}
-        onClick={() => {
-          claimPaid(order.id)
-          toast('Kasir sudah diberi tahu.')
-        }}
-        className="mt-5 min-h-12 rounded-full bg-green px-6 font-semibold text-cream transition-colors enabled:hover:bg-fern disabled:bg-coal/15 disabled:text-coal"
-      >
-        {order.claimed ? 'Menunggu dicek kasir' : 'Saya sudah bayar'}
-      </button>
+      {!order.claimed ? (
+        <form
+          className="mt-4 space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            claimPaid(order.id, { sender, ref })
+            toast('Konfirmasi pembayaran dikirim ke kasir.')
+          }}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Pengirim / bank asal (opsional)">
+              {(p) => <input {...p} className="field bg-cream! text-coal! placeholder:text-coal/60!" maxLength={60} placeholder="Mis. BCA a.n. Budi" value={sender} onChange={(e) => setSender(e.target.value)} />}
+            </Field>
+            <Field label="Referensi / catatan (opsional)">
+              {(p) => <input {...p} className="field bg-cream! text-coal! placeholder:text-coal/60!" maxLength={60} placeholder="Mis. ref 8291 atau jam transfer" value={ref} onChange={(e) => setRef(e.target.value)} />}
+            </Field>
+          </div>
+          <button
+            type="submit"
+            className="min-h-12 rounded-full bg-green px-6 font-semibold text-cream transition-colors hover:bg-fern"
+          >
+            Saya sudah bayar
+          </button>
+        </form>
+      ) : (
+        <div className="mt-4 space-y-2">
+          {order.paymentProof && (order.paymentProof.sender || order.paymentProof.ref) && (
+            <p className="rounded-ctl bg-coal/10 px-3.5 py-2 text-sm">
+              {[order.paymentProof.sender && `Pengirim: ${order.paymentProof.sender}`, order.paymentProof.ref && `Ref: ${order.paymentProof.ref}`].filter(Boolean).join(' • ')}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled
+            className="min-h-12 rounded-full bg-coal/15 px-6 font-semibold text-coal"
+          >
+            Menunggu dicek kasir
+          </button>
+        </div>
+      )}
     </section>
   )
 }

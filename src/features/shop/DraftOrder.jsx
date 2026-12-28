@@ -8,7 +8,7 @@ import { OrderTag } from '../orders/OrderBits'
 import { PriceRows } from '../orders/OrderSummary'
 import { check, focusFirstError, nameError, phoneError } from '../auth/validate'
 import { rupiah } from '../../lib/format'
-import { codAllowed, ONLINE_METHODS, PICKUP_SHIPPING, qrisAllowed, quoteOrder } from '../../lib/orders'
+import { codAllowed, isDeferredPay, ONLINE_METHODS, PICKUP_SHIPPING, qrisAllowed, quoteOrder } from '../../lib/orders'
 import { COD_LIMIT, lineTotal } from '../../lib/pricing'
 import { categoryLabel } from '../../data/categories'
 import { useShop } from '../../store/useShop'
@@ -258,6 +258,15 @@ export default function DraftOrder({ order, onPlaced }) {
                 return <Option key={m.id} name="bayar" checked={payment === m.id} disabled={blocked} onChange={() => patch({ payment: m.id })} title={m.label} note={note} />
               })}
             </fieldset>
+            {payment === 'transfer' && (settings.bank?.number || settings.bank?.name) && (
+              <p className="mt-3 rounded-ctl bg-sunken px-4 py-2.5 text-sm">
+                Rekening tujuan:{' '}
+                <strong>
+                  {[settings.bank.name, settings.bank.number].filter(Boolean).join(' ')}
+                  {settings.bank.holder ? ` a.n. ${settings.bank.holder}` : ''}
+                </strong>
+              </p>
+            )}
             {payment !== order.payment && (
               <p role="status" className="mt-3 rounded-ctl bg-sunken px-4 py-2.5 text-sm text-soft">
                 Metode pembayaran dialihkan ke <strong>{ONLINE_METHODS.find((m) => m.id === payment)?.label}</strong> karena pilihan sebelumnya tidak berlaku untuk pesanan ini.
@@ -296,7 +305,11 @@ export default function DraftOrder({ order, onPlaced }) {
                 Batalkan pesanan
               </Button>
             </div>
-            <p className="mt-3 text-sm text-soft">Setelah dipesan, masih bisa dibatalkan selama paket belum dikirim.</p>
+            <p className="mt-3 text-sm text-soft">
+              {isDeferredPay(payment)
+                ? 'Setelah dipesan, masih bisa dibatalkan selama barang belum diserahkan.'
+                : `Selesaikan pembayaran dalam ${settings.payHours ?? 24} jam agar stok tetap terjaga. Masih bisa dibatalkan sebelum dikirim.`}
+            </p>
           </div>
         </section>
       </div>
