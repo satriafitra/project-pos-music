@@ -12,7 +12,10 @@ const NOTES = [100_000, 50_000, 20_000, 10_000, 5_000, 2_000, 1_000]
 
 // An unpaid ticket would be left without an owner, so it has to be finished or put on hold first.
 function OpenTicketDialog({ onClose }) {
-  const { cart, settings, holdCart, shift } = useShop()
+  const cart = useShop((s) => s.cart)
+  const settings = useShop((s) => s.settings)
+  const holdCart = useShop((s) => s.holdCart)
+  const shift = useShop((s) => s.shift)
   const toast = useUi((s) => s.toast)
   const navigate = useNavigate()
   const totals = cartTotals(cart, settings)
@@ -117,7 +120,11 @@ function CountDialog({ cashier, staysIn, expected, onClose, onDone }) {
 
 /* The only way out of a shift, shared by the menu and the Shift page so both apply the same checks. */
 export default function ExitDialog({ onClose }) {
-  const { shift, sales, cart, closeShift, signOut } = useShop()
+  const shift = useShop((s) => s.shift)
+  const sales = useShop((s) => s.sales)
+  const cart = useShop((s) => s.cart)
+  const closeShift = useShop((s) => s.closeShift)
+  const signOut = useShop((s) => s.signOut)
   const staysIn = useAccount()?.role === 'admin'
   if (!shift) return null
   if (cart.lines.length > 0) return <OpenTicketDialog onClose={onClose} />

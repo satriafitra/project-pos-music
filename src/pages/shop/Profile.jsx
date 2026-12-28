@@ -104,7 +104,9 @@ function Password() {
 
 export default function Profile() {
   const account = useAccount()
-  const { settings, updateSettings, signOut } = useShop()
+  const settings = useShop((s) => s.settings)
+  const updateSettings = useShop((s) => s.updateSettings)
+  const signOut = useShop((s) => s.signOut)
   const navigate = useNavigate()
   useEffect(() => {
     document.title = 'Akun saya | Senar'

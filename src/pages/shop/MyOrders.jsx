@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { CaretRightIcon } from '@phosphor-icons/react'
@@ -31,11 +31,22 @@ function nextStep(o, reviews) {
 
 export default function MyOrders() {
   const account = useAccount()
-  const state = useShop()
+  const allOrders = useShop((s) => s.orders)
+  const products = useShop((s) => s.products)
+  const vouchers = useShop((s) => s.vouchers)
+  const reviews = useShop((s) => s.reviews)
+  const settings = useShop((s) => s.settings)
+  const cart = useShop((s) => s.cart)
+  const held = useShop((s) => s.held)
   // A draft shows today's price, the same number its own page shows.
-  const orders = state.orders.filter((o) => o.accountId === account.id).map((o) => (o.status === 'draf' ? { ...o, total: quoteOrder(state, o).totals.total } : o))
+  const orders = useMemo(() => {
+    const quoteState = { orders: allOrders, products, vouchers, settings, cart, held }
+    return allOrders
+      .filter((o) => o.accountId === account.id)
+      .map((o) => (o.status === 'draf' ? { ...o, total: quoteOrder(quoteState, o).totals.total } : o))
+  }, [allOrders, products, vouchers, settings, cart, held, account.id])
   const [view, setView] = useState('semua')
-  const rows = orders.filter(VIEWS.find((v) => v.id === view).test)
+  const rows = useMemo(() => orders.filter(VIEWS.find((v) => v.id === view).test), [orders, view])
 
   useEffect(() => {
     document.title = 'Pesanan saya | Senar'
@@ -94,7 +105,7 @@ export default function MyOrders() {
                   </span>
                 </span>
                 <span className={clsx('mt-4 flex items-center justify-between gap-3 border-t border-line pt-3 font-semibold', (o.status === 'draf' || o.status === 'dikirim' || waitsForPay(o)) && 'text-alert')}>
-                  {nextStep(o, state.reviews)}
+                  {nextStep(o, reviews)}
                   <CaretRightIcon weight="bold" size={16} aria-hidden="true" className="transition-transform group-hover:translate-x-1" />
                 </span>
               </Link>

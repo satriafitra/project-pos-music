@@ -14,7 +14,15 @@ import { useUi } from '../store/useUi'
 const EASE = [0.2, 0.7, 0.2, 1]
 
 export default function OpenStore() {
-  const { shift, shifts, openShift, settings, jobs, sales, products, orders, signOut } = useShop()
+  const shift = useShop((s) => s.shift)
+  const shifts = useShop((s) => s.shifts)
+  const openShift = useShop((s) => s.openShift)
+  const settings = useShop((s) => s.settings)
+  const jobs = useShop((s) => s.jobs)
+  const sales = useShop((s) => s.sales)
+  const products = useShop((s) => s.products)
+  const orders = useShop((s) => s.orders)
+  const signOut = useShop((s) => s.signOut)
   const account = useAccount()
   const isAdmin = account.role === 'admin'
   const ring = useUi((s) => s.ring)

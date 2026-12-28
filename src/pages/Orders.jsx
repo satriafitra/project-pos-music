@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowSquareOutIcon, MapPinIcon } from '@phosphor-icons/react'
@@ -196,17 +196,21 @@ function OrderPanel({ order, onClose }) {
 
 export default function Orders() {
   const all = useShop((s) => s.orders)
-  const orders = all.filter((o) => o.status !== 'draf')
+  const orders = useMemo(() => all.filter((o) => o.status !== 'draf'), [all])
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const status = params.get('status') ?? ''
   const open = orders.find((o) => o.no === params.get('no'))
   const q = query.trim().toLowerCase()
-  const rows = orders.filter(
-    (o) => (!status || o.status === status) && (!q || `${o.no} ${o.address.name} ${o.resi} ${o.lines.map((l) => `${l.name} ${l.variantLabel ?? ''} ${l.serial ?? ''}`).join(' ')}`.toLowerCase().includes(q)),
+  const rows = useMemo(
+    () =>
+      orders.filter(
+        (o) => (!status || o.status === status) && (!q || `${o.no} ${o.address.name} ${o.resi} ${o.lines.map((l) => `${l.name} ${l.variantLabel ?? ''} ${l.serial ?? ''}`).join(' ')}`.toLowerCase().includes(q)),
+      ),
+    [orders, status, q],
   )
   const change = (patch) => setParams(Object.fromEntries(Object.entries({ status, ...patch }).filter(([, v]) => v)))
-  const waiting = orders.filter((o) => o.status === 'baru').length
+  const waiting = useMemo(() => orders.filter((o) => o.status === 'baru').length, [orders])
 
   return (
     <div className="mx-auto max-w-[1300px] px-4 py-6 sm:py-8 xl:px-6">

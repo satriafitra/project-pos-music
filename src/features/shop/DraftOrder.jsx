@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowSquareOutIcon, MapPinIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
@@ -62,10 +62,19 @@ function Option({ name, checked, disabled, onChange, title, note, aside }) {
 
 /* A checkout waiting for the buyer's decision. Everything that sets the price is on this page, with two ways out. */
 export default function DraftOrder({ order, onPlaced }) {
-  const state = useShop()
-  const { patchDraft, placeOrder, settings, vouchers } = state
+  const products = useShop((s) => s.products)
+  const orders = useShop((s) => s.orders)
+  const vouchers = useShop((s) => s.vouchers)
+  const settings = useShop((s) => s.settings)
+  const cart = useShop((s) => s.cart)
+  const held = useShop((s) => s.held)
+  const patchDraft = useShop((s) => s.patchDraft)
+  const placeOrder = useShop((s) => s.placeOrder)
   const ringAll = useUi((s) => s.ringAll)
-  const quote = quoteOrder(state, order)
+  const quote = useMemo(
+    () => quoteOrder({ products, orders, vouchers, settings, cart, held }, order),
+    [products, orders, vouchers, settings, cart, held, order],
+  )
   const { totals, voucher } = quote
   const pickup = quote.shipping.id === PICKUP_SHIPPING.id
   const [form, setForm] = useState(order.address)

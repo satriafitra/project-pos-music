@@ -8,12 +8,12 @@ import Guard from './components/Guard'
 import { PAGES, ROLES } from './lib/access'
 import { useAccount } from './store/useAccount'
 import { useTheme } from './store/useTheme'
-import Landing from './pages/Landing'
-import Login from './pages/Login'
-import OpenStore from './pages/OpenStore'
-import Shop from './pages/shop/Shop'
-import Register from './pages/Register'
 
+const Landing = lazy(() => import('./pages/Landing'))
+const Login = lazy(() => import('./pages/Login'))
+const OpenStore = lazy(() => import('./pages/OpenStore'))
+const Shop = lazy(() => import('./pages/shop/Shop'))
+const Register = lazy(() => import('./pages/Register'))
 const Overview = lazy(() => import('./pages/Overview'))
 const Products = lazy(() => import('./pages/Products'))
 const Sales = lazy(() => import('./pages/Sales'))
@@ -75,18 +75,16 @@ function Home() {
   return <Navigate to={account ? ROLES[account.role].home : '/'} replace />
 }
 
+const page = (element) => <Suspense fallback={<Loading />}>{element}</Suspense>
+
 const router = createBrowserRouter([
-  { path: '/', element: <Landing />, errorElement: <RouteBroken /> },
-  { path: '/masuk', element: <Login />, errorElement: <RouteBroken /> },
-  { path: '/daftar', element: <Login joining />, errorElement: <RouteBroken /> },
-  { ...staff('/buka-kasir', <OpenStore />), errorElement: <RouteBroken /> },
+  { path: '/', element: page(<Landing />), errorElement: <RouteBroken /> },
+  { path: '/masuk', element: page(<Login />), errorElement: <RouteBroken /> },
+  { path: '/daftar', element: page(<Login joining />), errorElement: <RouteBroken /> },
+  { ...staff('/buka-kasir', page(<OpenStore />)), errorElement: <RouteBroken /> },
   {
     path: '/kredit-foto',
-    element: (
-      <Suspense fallback={<Loading />}>
-        <PhotoCredits />
-      </Suspense>
-    ),
+    element: page(<PhotoCredits />),
     errorElement: <RouteBroken />,
   },
   {

@@ -42,7 +42,11 @@ function Choice({ label, ...rest }) {
 }
 
 export default function Settings() {
-  const { settings, updateSettings, loadSample, clearData, importData } = useShop()
+  const settings = useShop((s) => s.settings)
+  const updateSettings = useShop((s) => s.updateSettings)
+  const loadSample = useShop((s) => s.loadSample)
+  const clearData = useShop((s) => s.clearData)
+  const importData = useShop((s) => s.importData)
   const { toast, ringString } = useUi()
   const navigate = useNavigate()
   const file = useRef(null)

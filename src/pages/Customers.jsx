@@ -86,7 +86,8 @@ function Detail({ customer, sales, onClose, onEdit }) {
 }
 
 export default function Customers() {
-  const { customers, sales } = useShop()
+  const customers = useShop((s) => s.customers)
+  const sales = useShop((s) => s.sales)
   const [query, setQuery] = useState('')
   const [openId, setOpenId] = useState(null)
   const [form, setForm] = useState(null)

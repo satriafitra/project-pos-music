@@ -19,7 +19,10 @@ const RANGES = [
 ]
 
 function useTodo() {
-  const { products, jobs, sales, orders } = useShop()
+  const products = useShop((s) => s.products)
+  const jobs = useShop((s) => s.jobs)
+  const sales = useShop((s) => s.sales)
+  const orders = useShop((s) => s.orders)
   return useMemo(() => {
     const today = startOfDay(new Date())
     return [

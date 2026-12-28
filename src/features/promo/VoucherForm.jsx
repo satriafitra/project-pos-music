@@ -9,7 +9,8 @@ import { useUi } from '../../store/useUi'
 const digits = (v, max) => Math.min(max, Number(v.replace(/\D/g, '')) || 0)
 
 export default function VoucherForm({ voucher, onClose }) {
-  const { products, saveVoucher } = useShop()
+  const products = useShop((s) => s.products)
+  const saveVoucher = useShop((s) => s.saveVoucher)
   const toast = useUi((s) => s.toast)
   const [form, setForm] = useState(voucher)
   const [errors, setErrors] = useState({})

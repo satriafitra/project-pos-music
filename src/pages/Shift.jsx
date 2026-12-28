@@ -58,7 +58,9 @@ function MoveDialog({ onClose, available }) {
 }
 
 export default function Shift() {
-  const { shift, shifts, sales } = useShop()
+  const shift = useShop((s) => s.shift)
+  const shifts = useShop((s) => s.shifts)
+  const sales = useShop((s) => s.sales)
   const [dialog, setDialog] = useState(null)
   const isAdmin = useCan('monitor')
   const cash = useMemo(() => (shift ? shiftCash(shift, sales) : null), [shift, sales])

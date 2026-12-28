@@ -8,7 +8,8 @@ const COMMON = ['Setup action dan intonasi', 'Ganti senar', 'Refret', 'Ganti nut
 const toInput = (d) => format(new Date(d), 'yyyy-MM-dd')
 
 export default function JobForm({ job, onClose }) {
-  const { customers, saveJob } = useShop()
+  const customers = useShop((s) => s.customers)
+  const saveJob = useShop((s) => s.saveJob)
   const toast = useUi((s) => s.toast)
   const [form, setForm] = useState({
     instrument: '', serial: '', issue: '', cost: 0, tech: '', customerId: '', ...job,

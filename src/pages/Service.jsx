@@ -11,7 +11,9 @@ import { JOB_STAGES, useShop } from '../store/useShop'
 import { useUi } from '../store/useUi'
 
 function JobCard({ job, onEdit, onDragStart, onDragEnd, dragging }) {
-  const { customers, moveJob, addJobToCart } = useShop()
+  const customers = useShop((s) => s.customers)
+  const moveJob = useShop((s) => s.moveJob)
+  const addJobToCart = useShop((s) => s.addJobToCart)
   const inCart = useShop((s) => s.cart.lines.some((l) => l.jobId === job.id))
   const toast = useUi((s) => s.toast)
   const navigate = useNavigate()

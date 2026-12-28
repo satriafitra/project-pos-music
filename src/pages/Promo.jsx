@@ -20,7 +20,9 @@ const day = (d) => format(d, 'yyyy-MM-dd')
 const blank = () => ({ code: '', type: 'pct', value: 10, max: 0, min: 0, scope: 'semua', quota: 50, perBuyer: 1, from: day(new Date()), until: day(addDays(new Date(), 30)), active: true })
 
 function VoucherCard({ voucher, onEdit, onRemove }) {
-  const { orders, products, saveVoucher } = useShop()
+  const orders = useShop((s) => s.orders)
+  const products = useShop((s) => s.products)
+  const saveVoucher = useShop((s) => s.saveVoucher)
   const toast = useUi((s) => s.toast)
   const used = usesOf(voucher, orders)
   const state = voucherState(voucher, orders)

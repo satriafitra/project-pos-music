@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowLeftIcon, ShoppingBagIcon, StarIcon } from '@phosphor-icons/react'
@@ -198,13 +198,33 @@ function Info({ product, label, id = 'detail' }) {
 
 export default function ProductPage() {
   const { id } = useParams()
-  const state = useShop()
+  const products = useShop((s) => s.products)
+  const reviews = useShop((s) => s.reviews)
+  const vouchers = useShop((s) => s.vouchers)
+  const orders = useShop((s) => s.orders)
+  const cart = useShop((s) => s.cart)
+  const held = useShop((s) => s.held)
+  const stockState = useMemo(() => ({ products, cart, held }), [products, cart, held])
   const statsOf = useStats()
-  const { products, reviews, vouchers, orders } = state
   const product = products.find((p) => p.id === id && p.price > 0)
   useEffect(() => {
     document.title = `${product?.name ?? 'Barang tidak ada'} | Senar`
   }, [product])
+  const related = useMemo(
+    () =>
+      product
+        ? products
+            .filter((p) => p.id !== id && p.category === product.category && p.price > 0 && freeStock(stockState, p) > 0)
+            .sort((a, b) => Math.abs(a.price - product.price) - Math.abs(b.price - product.price))
+            .slice(0, 6)
+        : [],
+    [product, products, id, stockState],
+  )
+  const productReviews = useMemo(() => reviews.filter((r) => r.productId === id), [reviews, id])
+  const productVouchers = useMemo(
+    () => (product ? vouchers.filter((v) => voucherState(v, orders) === 'aktif' && inScope(v, product)) : []),
+    [product, vouchers, orders],
+  )
   if (!product)
     return (
       <Empty title="Barang ini tidak dijual lagi" body="Penjual sudah menghapusnya atau alamatnya salah.">
@@ -213,17 +233,13 @@ export default function ProductPage() {
         </Link>
       </Empty>
     )
-  const related = products
-    .filter((p) => p.id !== id && p.category === product.category && p.price > 0 && freeStock(state, p) > 0)
-    .sort((a, b) => Math.abs(a.price - product.price) - Math.abs(b.price - product.price))
-    .slice(0, 6)
   return (
     <>
       <Link to="/toko" className="mb-5 inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4">
         <ArrowLeftIcon weight="bold" size={18} aria-hidden="true" />
         Semua barang
       </Link>
-      <Details key={id} product={product} state={state} stats={statsOf(id)} reviews={reviews.filter((r) => r.productId === id)} vouchers={vouchers.filter((v) => voucherState(v, orders) === 'aktif' && inScope(v, product))} />
+      <Details key={id} product={product} state={stockState} stats={statsOf(id)} reviews={productReviews} vouchers={productVouchers} />
       {related.length > 0 && (
         <section aria-labelledby="serupa" className="mt-14">
           <h2 id="serupa" className="wide mb-6 text-3xl">
@@ -231,7 +247,7 @@ export default function ProductPage() {
           </h2>
           <ul className={CARD_GRID}>
             {related.map((p) => (
-              <ProductCard key={p.id} product={p} free={freeStock(state, p)} stats={statsOf(p.id)} />
+              <ProductCard key={p.id} product={p} free={freeStock(stockState, p)} stats={statsOf(p.id)} />
             ))}
           </ul>
         </section>

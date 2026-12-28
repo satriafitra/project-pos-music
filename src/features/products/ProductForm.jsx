@@ -18,7 +18,9 @@ const LIBRARY = Object.keys(PHOTOS).filter((k) => k !== 'toko')
 
 export default function ProductForm({ product, onClose }) {
   const isNew = !product.id
-  const { products, saveProduct, removeProduct } = useShop()
+  const products = useShop((s) => s.products)
+  const saveProduct = useShop((s) => s.saveProduct)
+  const removeProduct = useShop((s) => s.removeProduct)
   const inCart = useShop((s) => s.cart.lines.some((l) => l.productId === product.id))
   const toast = useUi((s) => s.toast)
   const [form, setForm] = useState({

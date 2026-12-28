@@ -5,7 +5,12 @@ import { cartTotals } from '../../lib/pricing'
 import { useShop } from '../../store/useShop'
 
 export default function HoldDialog({ onClose }) {
-  const { cart, held, settings, holdCart, resumeHeld, dropHeld } = useShop()
+  const cart = useShop((s) => s.cart)
+  const held = useShop((s) => s.held)
+  const settings = useShop((s) => s.settings)
+  const holdCart = useShop((s) => s.holdCart)
+  const resumeHeld = useShop((s) => s.resumeHeld)
+  const dropHeld = useShop((s) => s.dropHeld)
   const [label, setLabel] = useState('')
 
   return (
