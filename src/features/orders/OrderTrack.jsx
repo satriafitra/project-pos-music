@@ -1,10 +1,12 @@
 import { motion } from 'motion/react'
 import clsx from 'clsx'
-import { TRACK_STAGES } from '../../lib/orders'
+import { isPickup, TRACK_STAGES } from '../../lib/orders'
 import { friendlyDate } from '../../lib/format'
 
 /* Progress on a guitar neck: each stage is a fret, and the played note is where the parcel is now. */
 export default function OrderTrack({ order }) {
+  const pickup = isPickup(order)
+  const labelOf = (s) => (pickup ? ({ dikemas: 'Disiapkan', dikirim: 'Siap diambil', diterima: 'Diambil' }[s.id] ?? s.short) : s.short)
   const waiting = order.status === 'baru'
   const at = waiting ? 0 : TRACK_STAGES.findIndex((s) => s.id === order.status)
   const placed = order.history.some((h) => h.status === 'baru')
@@ -48,7 +50,7 @@ export default function OrderTrack({ order }) {
       <ol className="grid grid-cols-3 border-l-[7px] border-transparent py-3">
         {TRACK_STAGES.map((s, i) => (
           <li key={s.id} aria-current={i === at ? 'step' : undefined} className="px-1 text-center leading-tight">
-            <span className={clsx('slim block text-[13px] sm:text-[15px]', i === at && 'font-bold')}>{s.short}</span>
+            <span className={clsx('slim block text-[13px] sm:text-[15px]', i === at && 'font-bold')}>{labelOf(s)}</span>
             <span className="slim block text-[12px] text-on-bar-soft sm:text-[13px]">{waiting && i === 0 ? 'Menunggu dicek kasir' : i <= at && when(s.id) ? friendlyDate(when(s.id)) : <span className="sr-only">belum</span>}</span>
           </li>
         ))}

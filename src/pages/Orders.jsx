@@ -9,7 +9,7 @@ import OrderSummary from '../features/orders/OrderSummary'
 import OrderTrack from '../features/orders/OrderTrack'
 import CancelDialog from '../features/orders/CancelDialog'
 import { friendlyDate, number, rupiah } from '../lib/format'
-import { itemsOf, ORDER_STATUSES, staffCanCancel } from '../lib/orders'
+import { isDeferredPay, isPickup, itemsOf, ORDER_STATUSES, staffCanCancel } from '../lib/orders'
 import { methodLabel } from '../lib/pricing'
 import { useShop } from '../store/useShop'
 import { useUi } from '../store/useUi'
@@ -21,10 +21,16 @@ const TILES = {
   diterima: 'bg-fern text-white',
   dibatalkan: 'bg-sienna text-cream',
 }
-const ACTIONS = { baru: 'Cek dan kemas', dikemas: 'Kirim paket', dikirim: 'Tandai sampai' }
+const actionOf = (o) => {
+  if (o.status === 'baru') return 'Cek dan siapkan'
+  if (o.status === 'dikemas') return isPickup(o) ? 'Siap diambil' : 'Kirim paket'
+  if (o.status === 'dikirim') return isPickup(o) ? 'Tandai sudah diambil' : 'Tandai sampai'
+  return ''
+}
 
 const payNote = (o) => {
   if (o.payment === 'cod') return o.status === 'diterima' ? 'COD, sudah dibayar' : 'COD, belum dibayar'
+  if (o.payment === 'toko') return o.status === 'diterima' ? 'Bayar di toko, lunas' : 'Bayar di toko saat ambil'
   if (o.status !== 'baru') return methodLabel(o.payment)
   return `${methodLabel(o.payment)}, ${o.claimed ? 'pembeli bilang sudah bayar' : 'belum dibayar'}`
 }
@@ -36,13 +42,22 @@ function OrderPanel({ order, onClose }) {
   const [resi, setResi] = useState('')
   const [error, setError] = useState('')
   const [cancelling, setCancelling] = useState(false)
-  const prepaid = order.payment !== 'cod'
+  const pickup = isPickup(order)
+  const prepaid = !isDeferredPay(order.payment)
 
   const move = (status, extra) => {
     if (!advanceOrder(order.id, status, extra)) return toast('Status pesanan sudah berubah di tempat lain.')
     setError('')
     ringAll()
-    toast(status === 'dikemas' ? `${order.no} mulai dikemas.` : status === 'dikirim' ? `${order.no} dikirim. Pembeli diberi tahu.` : `${order.no} selesai.`)
+    toast(
+      status === 'dikemas'
+        ? `${order.no} mulai disiapkan.`
+        : status === 'dikirim'
+          ? pickup
+            ? `${order.no} siap diambil. Pembeli diberi tahu.`
+            : `${order.no} dikirim. Pembeli diberi tahu.`
+          : `${order.no} selesai.`,
+    )
   }
   const run = () => {
     if (order.status === 'baru') {
@@ -50,8 +65,8 @@ function OrderPanel({ order, onClose }) {
       return move('dikemas')
     }
     if (order.status === 'dikemas') {
-      if (resi.trim().length < 4) return setError('Isi nomor resi, minimal 4 karakter.')
-      return move('dikirim', { resi: resi.trim() })
+      if (!pickup && resi.trim().length < 4) return setError('Isi nomor resi, minimal 4 karakter.')
+      return move('dikirim', { resi: pickup ? '' : resi.trim() })
     }
     move('diterima')
   }
@@ -69,7 +84,7 @@ function OrderPanel({ order, onClose }) {
               Batalkan
             </Button>
             <Button variant="pay" className="min-h-13! flex-1 text-lg" onClick={run}>
-              {ACTIONS[order.status]}
+              {actionOf(order)}
             </Button>
           </div>
         )
@@ -100,7 +115,7 @@ function OrderPanel({ order, onClose }) {
             )}
           </div>
         )}
-        {order.status === 'dikemas' && (
+        {order.status === 'dikemas' && !pickup && (
           <Field label="Nomor resi" hint="Pembeli melihat nomor ini di halaman pesanannya" error={error}>
             {(p) => (
               <input
@@ -117,16 +132,21 @@ function OrderPanel({ order, onClose }) {
             )}
           </Field>
         )}
-        {order.status === 'dikirim' && !prepaid && <p className="rounded-ctl bg-sunken px-4 py-3">Tandai sampai setelah kurir menerima {rupiah(order.total)}. Uangnya dicatat sebagai COD, tidak masuk hitungan laci.</p>}
+        {order.status === 'dikemas' && pickup && <p className="rounded-ctl bg-sunken px-4 py-3">Pesanan ambil di toko, tidak perlu nomor resi. Klik Siap diambil setelah barang siap di meja kasir.</p>}
+        {order.status === 'dikirim' && !prepaid && (
+          <p className="rounded-ctl bg-sunken px-4 py-3">
+            {order.payment === 'toko'
+              ? `Tandai sudah diambil setelah pembeli membayar ${rupiah(order.total)} di kasir.`
+              : `Tandai sampai setelah kurir menerima ${rupiah(order.total)}. Uangnya dicatat sebagai COD, tidak masuk hitungan laci.`}
+          </p>
+        )}
         <section aria-labelledby="penerima">
           <h3 id="penerima" className="wide text-xl">
             Penerima
           </h3>
           <p className="mt-1 font-semibold">{order.address.name}</p>
           <p>{order.address.phone}</p>
-          <p>
-            {order.address.street}, {order.address.city}
-          </p>
+          <p>{pickup ? 'Ambil langsung di toko' : `${order.address.street}, ${order.address.city}`}</p>
           {order.note && <p className="mt-2 rounded-ctl bg-sunken px-4 py-2.5">Pesan pembeli: {order.note}</p>}
           {order.resi && <p className="mt-2">Resi {order.resi}</p>}
         </section>
@@ -227,7 +247,7 @@ export default function Orders() {
                     </span>
                     <span className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2">
                       <span className="wide text-xl">{rupiah(o.total)}</span>
-                      {ACTIONS[o.status] && <span className="font-semibold underline underline-offset-4 group-hover:text-alert">{ACTIONS[o.status]}</span>}
+                      {actionOf(o) && <span className="font-semibold underline underline-offset-4 group-hover:text-alert">{actionOf(o)}</span>}
                     </span>
                   </span>
                 </button>

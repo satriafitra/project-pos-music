@@ -9,7 +9,7 @@ import StorageWarning from './StorageWarning'
 import Vinyl from './Vinyl'
 import { useBasket } from '../features/shop/useBasket'
 import { can } from '../lib/access'
-import { isOpenOrder, statusLabel } from '../lib/orders'
+import { isOpenOrder, isPickup, statusLabel } from '../lib/orders'
 import { useAccount } from '../store/useAccount'
 import { useShop } from '../store/useShop'
 import { useUi } from '../store/useUi'
@@ -24,7 +24,12 @@ function useOrderNews(account) {
     for (const [id, o] of mine) {
       const last = o.history.at(-1)
       const before = seen.current?.get(id)
-      if (before && before.status !== o.status && last.by !== account.name) toast(`${o.no} ${{ dikemas: 'sedang dikemas', dikirim: 'sudah dikirim', diterima: 'sudah sampai' }[o.status] ?? statusLabel(o.status).toLowerCase()}.`)
+      if (before && before.status !== o.status && last.by !== account.name) {
+        const text = isPickup(o)
+          ? { dikemas: 'sedang disiapkan', dikirim: 'siap diambil di toko', diterima: 'sudah diambil' }[o.status]
+          : { dikemas: 'sedang dikemas', dikirim: 'sudah dikirim', diterima: 'sudah sampai' }[o.status]
+        toast(`${o.no} ${text ?? statusLabel(o.status).toLowerCase()}.`)
+      }
     }
     seen.current = mine
   }, [orders, account, toast])

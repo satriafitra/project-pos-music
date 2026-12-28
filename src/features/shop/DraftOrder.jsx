@@ -8,20 +8,20 @@ import { OrderTag } from '../orders/OrderBits'
 import { PriceRows } from '../orders/OrderSummary'
 import { check, focusFirstError, nameError, phoneError } from '../auth/validate'
 import { rupiah } from '../../lib/format'
-import { ONLINE_METHODS, qrisAllowed, quoteOrder } from '../../lib/orders'
-import { lineTotal } from '../../lib/pricing'
+import { codAllowed, ONLINE_METHODS, PICKUP_SHIPPING, qrisAllowed, quoteOrder } from '../../lib/orders'
+import { COD_LIMIT, lineTotal } from '../../lib/pricing'
 import { categoryLabel } from '../../data/categories'
 import { useShop } from '../../store/useShop'
 import { useUi } from '../../store/useUi'
 import ProductPhoto from './ProductPhoto'
 import VoucherPicker from './VoucherPicker'
 
-const addressErrors = (a) =>
+const addressErrors = (a, pickup) =>
   check({
     name: nameError(a.name),
     phone: phoneError(a.phone),
-    street: a.street.trim().length < 8 ? 'Tulis jalan dan nomor rumah supaya kurir bisa menemukannya.' : '',
-    city: a.city.trim().length < 3 ? 'Tulis kota atau kabupaten.' : '',
+    street: !pickup && a.street.trim().length < 8 ? 'Tulis jalan dan nomor rumah supaya kurir bisa menemukannya.' : '',
+    city: !pickup && a.city.trim().length < 3 ? 'Tulis kota atau kabupaten.' : '',
   })
 
 function Panel({ id, title, aside, children }) {
@@ -64,18 +64,39 @@ export default function DraftOrder({ order, onPlaced }) {
   const ringAll = useUi((s) => s.ringAll)
   const quote = quoteOrder(state, order)
   const { totals, voucher } = quote
+  const pickup = quote.shipping.id === PICKUP_SHIPPING.id
   const [form, setForm] = useState(order.address)
-  const [editing, setEditing] = useState(() => Boolean(addressErrors(order.address)))
+  const [editing, setEditing] = useState(() => Boolean(addressErrors(order.address, pickup)))
   const [errors, setErrors] = useState({})
   const [failed, setFailed] = useState('')
   const [cancelling, setCancelling] = useState(false)
   const address = useRef(null)
 
+  const codLimit = settings.codLimit ?? COD_LIMIT
   const qrisOk = qrisAllowed(totals.total)
-  const payment = order.payment === 'qris' && !qrisOk ? 'transfer' : order.payment
+  const codOk = !pickup && codAllowed(totals.total, codLimit)
+  const tokoOk = pickup
+  const payment =
+    order.payment === 'qris' && !qrisOk
+      ? 'transfer'
+      : order.payment === 'cod' && !codOk
+        ? pickup
+          ? 'toko'
+          : 'transfer'
+        : order.payment === 'toko' && !tokoOk
+          ? 'transfer'
+          : order.payment
   const patch = (value) => {
     setFailed('')
     patchDraft(order.id, value)
+  }
+  const chooseShipping = (id) => {
+    const nextPickup = id === PICKUP_SHIPPING.id
+    const next = { shippingId: id }
+    if (nextPickup && order.payment === 'cod') next.payment = 'toko'
+    if (!nextPickup && order.payment === 'toko') next.payment = 'transfer'
+    if (!nextPickup && addressErrors(form, false)) setEditing(true)
+    patch(next)
   }
   const field = (key) => ({
     value: form[key],
@@ -87,7 +108,7 @@ export default function DraftOrder({ order, onPlaced }) {
 
   /* Returns the address to deliver to, or null after pointing at what is missing. */
   const saveAddress = () => {
-    const wrong = addressErrors(form)
+    const wrong = addressErrors(form, pickup)
     if (wrong) {
       setErrors(wrong)
       setEditing(true)
@@ -120,7 +141,7 @@ export default function DraftOrder({ order, onPlaced }) {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_390px]">
         <div className="min-w-0 space-y-6">
           <div ref={address}>
-            <Panel id="alamat" title="Alamat pengiriman" aside={!editing && <Button onClick={() => setEditing(true)}>Ubah alamat</Button>}>
+            <Panel id="alamat" title={pickup ? 'Data penerima' : 'Alamat pengiriman'} aside={!editing && <Button onClick={() => setEditing(true)}>{pickup ? 'Ubah data' : 'Ubah alamat'}</Button>}>
               {editing ? (
                 <form
                   noValidate
@@ -132,17 +153,23 @@ export default function DraftOrder({ order, onPlaced }) {
                 >
                   <Field label="Nama penerima" error={errors.name}>{(p) => <input {...p} className="field" autoComplete="name" maxLength={60} {...field('name')} />}</Field>
                   <Field label="Nomor telepon" error={errors.phone}>{(p) => <input {...p} type="tel" className="field" autoComplete="tel" {...field('phone')} />}</Field>
-                  <Field label="Alamat" error={errors.street}>{(p) => <input {...p} className="field" autoComplete="street-address" maxLength={160} {...field('street')} />}</Field>
-                  <Field label="Kota atau kabupaten" error={errors.city}>{(p) => <input {...p} className="field" autoComplete="address-level2" maxLength={60} {...field('city')} />}</Field>
+                  {!pickup && (
+                    <>
+                      <Field label="Alamat" error={errors.street}>{(p) => <input {...p} className="field" autoComplete="street-address" maxLength={160} {...field('street')} />}</Field>
+                      <Field label="Kota atau kabupaten" error={errors.city}>{(p) => <input {...p} className="field" autoComplete="address-level2" maxLength={60} {...field('city')} />}</Field>
+                    </>
+                  )}
                   <Button type="submit" variant="main" className="sm:col-span-2 sm:justify-self-start">
-                    Simpan alamat
+                    {pickup ? 'Simpan data' : 'Simpan alamat'}
                   </Button>
                 </form>
               ) : (
                 <address className="not-italic">
                   <strong>{order.address.name}</strong>, {order.address.phone}
                   <br />
-                  {order.address.street}, {order.address.city}
+                  {pickup
+                    ? `Ambil langsung di ${settings.storeName}${settings.address ? `, ${settings.address}` : ''}`
+                    : `${order.address.street}, ${order.address.city}`}
                 </address>
               )}
             </Panel>
@@ -188,8 +215,16 @@ export default function DraftOrder({ order, onPlaced }) {
           <Panel id="kirim" title="Pengiriman">
             <fieldset className="grid gap-3 sm:grid-cols-2">
               <legend className="sr-only">Pilih pengiriman</legend>
-              {settings.shipping.map((s) => (
-                <Option key={s.id} name="kirim" checked={quote.shipping.id === s.id} onChange={() => patch({ shippingId: s.id })} title={s.label} note={`Perkiraan ${s.eta}`} aside={rupiah(s.fee)} />
+              {[...settings.shipping, PICKUP_SHIPPING].map((s) => (
+                <Option
+                  key={s.id}
+                  name="kirim"
+                  checked={quote.shipping.id === s.id}
+                  onChange={() => chooseShipping(s.id)}
+                  title={s.label}
+                  note={s.id === PICKUP_SHIPPING.id ? s.eta : `Perkiraan ${s.eta}`}
+                  aside={s.fee ? rupiah(s.fee) : 'Gratis'}
+                />
               ))}
             </fieldset>
             <Field label="Pesan untuk toko (boleh kosong)" className="mt-4">
@@ -205,10 +240,29 @@ export default function DraftOrder({ order, onPlaced }) {
             <fieldset className="grid gap-3">
               <legend className="sr-only">Pilih metode pembayaran</legend>
               {ONLINE_METHODS.map((m) => {
-                const blocked = m.id === 'qris' && !qrisOk
-                return <Option key={m.id} name="bayar" checked={payment === m.id} disabled={blocked} onChange={() => patch({ payment: m.id })} title={m.label} note={blocked ? 'Total ini melewati batas QRIS Rp10 juta.' : m.note} />
+                const blocked = (m.id === 'qris' && !qrisOk) || (m.id === 'cod' && !codOk) || (m.id === 'toko' && !tokoOk)
+                const note =
+                  m.id === 'qris' && !qrisOk
+                    ? 'Total ini melewati batas QRIS Rp10 juta.'
+                    : m.id === 'cod'
+                      ? pickup
+                        ? 'COD hanya untuk pengiriman lewat kurir.'
+                        : !codLimit
+                          ? 'COD sedang dinonaktifkan oleh toko.'
+                          : !codOk
+                            ? `Total ini melewati batas COD ${rupiah(codLimit)}.`
+                            : `Bayar ke kurir saat paket sampai, maksimal ${rupiah(codLimit)}.`
+                      : m.id === 'toko' && !tokoOk
+                        ? 'Pilih pengiriman Ambil di toko untuk bayar langsung di kasir.'
+                        : m.note
+                return <Option key={m.id} name="bayar" checked={payment === m.id} disabled={blocked} onChange={() => patch({ payment: m.id })} title={m.label} note={note} />
               })}
             </fieldset>
+            {payment !== order.payment && (
+              <p role="status" className="mt-3 rounded-ctl bg-sunken px-4 py-2.5 text-sm text-soft">
+                Metode pembayaran dialihkan ke <strong>{ONLINE_METHODS.find((m) => m.id === payment)?.label}</strong> karena pilihan sebelumnya tidak berlaku untuk pesanan ini.
+              </p>
+            )}
           </Panel>
         </div>
 

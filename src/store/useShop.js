@@ -6,9 +6,10 @@ import { buildOnline, buildSample } from '../data/sample'
 import { buildReviews, buildVouchers, withShopInfo } from '../data/catalog'
 import { buildAccounts } from '../data/accounts'
 import { can } from '../lib/access'
+import { rupiah } from '../lib/format'
 import { hashPassword, passwordFits } from '../lib/hash'
-import { buyerCanCancel, freeUnits, qrisAllowed, quoteOrder, staffCanCancel, statusLabel } from '../lib/orders'
-import { cartTotals, refundedOf, refundValue, shiftCash } from '../lib/pricing'
+import { buyerCanCancel, codAllowed, freeUnits, isDeferredPay, PICKUP_SHIPPING, qrisAllowed, quoteOrder, staffCanCancel, statusLabel } from '../lib/orders'
+import { cartTotals, COD_LIMIT, refundedOf, refundValue, shiftCash } from '../lib/pricing'
 import { usesOf } from '../lib/vouchers'
 import { makeLine, stockOf, variantOf, variantOfUnit } from '../lib/variants'
 import { useSession } from './session'
@@ -29,6 +30,7 @@ export const DEFAULT_SETTINGS = {
   sound: true,
   theme: 'light',
   bankInfo: '',
+  codLimit: COD_LIMIT,
   shipping: [
     { id: 'reguler', label: 'Reguler', eta: '2 sampai 4 hari', fee: 45_000 },
     { id: 'kilat', label: 'Kilat', eta: '1 hari', fee: 95_000 },
@@ -283,7 +285,13 @@ export const useShop = create(
         const { lines: quoted, problems, shipping, voucher, totals } = quoteOrder(s, draft)
         if (problems.length) return { error: problems.join(' ') }
         if (totals.total !== seen) return { error: 'Harga atau voucher baru saja berubah. Cek lagi totalnya, lalu pesan.' }
+        const codLimit = s.settings.codLimit ?? COD_LIMIT
         if (draft.payment === 'qris' && !qrisAllowed(totals.total)) return { error: 'Total melewati batas QRIS. Pilih cara bayar lain.' }
+        if (draft.payment === 'cod' && shipping.id === PICKUP_SHIPPING.id) return { error: 'COD hanya untuk pengiriman lewat kurir.' }
+        if (draft.payment === 'cod' && !codAllowed(totals.total, codLimit)) {
+          return { error: codLimit ? `Total melewati batas COD ${rupiah(codLimit)}. Pilih cara bayar lain.` : 'Pembayaran COD sedang dinonaktifkan toko.' }
+        }
+        if (draft.payment === 'toko' && shipping.id !== PICKUP_SHIPPING.id) return { error: 'Bayar di toko hanya tersedia untuk pengiriman Ambil di toko.' }
         const lines = quoted.flatMap((l) => {
           const p = s.products.find((x) => x.id === l.productId)
           if (!p.serials) return [{ ...l, key: uid() }]
@@ -309,7 +317,11 @@ export const useShop = create(
           products: moveStock(s.products, lines, -1),
           customers: known ? s.customers : [customer, ...s.customers],
           baskets: { ...s.baskets, [account.id]: (s.baskets[account.id] ?? []).filter((i) => !bought(i)) },
-          accounts: swap(s.accounts, { ...account, phone: account.phone || address.phone, address: { street: address.street, city: address.city } }),
+          accounts: swap(s.accounts, {
+            ...account,
+            phone: account.phone || address.phone,
+            address: address.street || address.city ? { street: address.street, city: address.city } : account.address,
+          }),
           log: logged(s, 'pesanan', `membuat pesanan ${order.no}${voucher ? ` dengan voucher ${voucher.code}` : ''}`, `/pesanan?no=${order.no}`),
         })
         return { order }
@@ -342,7 +354,7 @@ export const useShop = create(
         if (!order || order.status !== from || !allowed) return false
         const next = stepTo(order, status, actor.name, extra)
         let sales = s.sales
-        if (status === (order.payment === 'cod' ? 'diterima' : 'dikemas')) {
+        if (status === (isDeferredPay(order.payment) ? 'diterima' : 'dikemas')) {
           const sale = saleFromOrder(s, order, actor)
           next.saleNo = sale.no
           sales = [sale, ...sales]

@@ -12,7 +12,7 @@ import CancelDialog from '../../features/orders/CancelDialog'
 import RateItems from '../../features/orders/RateItems'
 import DraftOrder from '../../features/shop/DraftOrder'
 import { friendlyDate, rupiah } from '../../lib/format'
-import { buyerCanCancel, freeStock, groupUnits, statusLabel } from '../../lib/orders'
+import { buyerCanCancel, freeStock, groupUnits, isDeferredPay, isPickup, statusLabel } from '../../lib/orders'
 import { methodLabel } from '../../lib/pricing'
 import { variantOf } from '../../lib/variants'
 import { useAccount } from '../../store/useAccount'
@@ -20,9 +20,16 @@ import { useShop } from '../../store/useShop'
 import { useUi } from '../../store/useUi'
 
 const NEXT = {
-  baru: { cod: 'Kasir memeriksa pesanan ini, lalu mengemasnya.', paid: 'Selesaikan pembayaran di bawah supaya kasir mulai mengemas.', claimed: 'Kasir sedang mencocokkan pembayaran Anda, lalu mengemasnya.' },
+  baru: {
+    cod: 'Kasir memeriksa pesanan ini, lalu mengemasnya.',
+    toko: 'Kasir memeriksa pesanan ini, lalu menyiapkannya agar bisa diambil di toko.',
+    paid: 'Selesaikan pembayaran di bawah supaya kasir mulai mengemas.',
+    claimed: 'Kasir sedang mencocokkan pembayaran Anda, lalu mengemasnya.',
+  },
   dikemas: 'Barang sedang disiapkan. Pesanan masih bisa dibatalkan sampai paket diserahkan ke kurir.',
+  dikemasPickup: 'Barang sedang disiapkan di toko. Pesanan masih bisa dibatalkan sebelum berstatus siap diambil.',
   dikirim: 'Paket dalam perjalanan. Cek isinya dulu sebelum menekan Barang sudah sampai.',
+  dikirimPickup: 'Barang sudah siap diambil di toko. Cek kondisinya dulu sebelum menyelesaikan pesanan.',
   diterima: 'Pesanan selesai. Simpan nomor serinya untuk servis atau garansi toko.',
 }
 
@@ -66,6 +73,7 @@ export default function MyOrder() {
   const navigate = useNavigate()
   const account = useAccount()
   const order = useShop((s) => s.orders.find((o) => o.no === no && o.accountId === account.id))
+  const settings = useShop((s) => s.settings)
   const advanceOrder = useShop((s) => s.advanceOrder)
   const setBasket = useShop((s) => s.setBasket)
   const { toast, ring, ringAll } = useUi()
@@ -105,7 +113,16 @@ export default function MyOrder() {
       </>
     )
 
-  const next = order.status === 'baru' ? NEXT.baru[order.payment === 'cod' ? 'cod' : order.claimed ? 'claimed' : 'paid'] : NEXT[order.status]
+  const pickup = isPickup(order)
+  const deferred = isDeferredPay(order.payment)
+  const next =
+    order.status === 'baru'
+      ? NEXT.baru[order.payment === 'toko' ? 'toko' : order.payment === 'cod' ? 'cod' : order.claimed ? 'claimed' : 'paid']
+      : order.status === 'dikemas' && pickup
+        ? NEXT.dikemasPickup
+        : order.status === 'dikirim' && pickup
+          ? NEXT.dikirimPickup
+          : NEXT[order.status]
 
   const buyAgain = () => {
     const s = useShop.getState()
@@ -140,7 +157,7 @@ export default function MyOrder() {
       <div className="mt-4 flex flex-wrap gap-3">
         {order.status === 'dikirim' && (
           <Button variant="pay" className="min-h-13! px-7!" onClick={() => setDialog('receive')}>
-            Barang sudah sampai
+            {pickup ? 'Barang sudah diambil' : 'Barang sudah sampai'}
           </Button>
         )}
         {!['baru', 'dikemas', 'dikirim'].includes(order.status) && (
@@ -164,15 +181,17 @@ export default function MyOrder() {
         </section>
         <div className="space-y-6">
           {order.status === 'diterima' && <RateItems order={order} />}
-          {order.status === 'baru' && order.payment !== 'cod' && <PayBox order={order} />}
+          {order.status === 'baru' && !deferred && <PayBox order={order} />}
           <section aria-labelledby="alamat" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">
             <h2 id="alamat" className="wide text-2xl">
-              Dikirim ke
+              {pickup ? 'Ambil di toko' : 'Dikirim ke'}
             </h2>
             <p className="mt-2 font-semibold">{order.address.name}</p>
             <p>{order.address.phone}</p>
             <p>
-              {order.address.street}, {order.address.city}
+              {pickup
+                ? `${settings.storeName}${settings.address ? `, ${settings.address}` : ''}`
+                : `${order.address.street}, ${order.address.city}`}
             </p>
             {order.note && <p className="mt-2 text-soft">Pesan: {order.note}</p>}
             {order.resi && (
@@ -202,9 +221,9 @@ export default function MyOrder() {
       {dialog === 'cancel' && <CancelDialog order={order} by="pembeli" onClose={() => setDialog(null)} />}
       {dialog === 'receive' && (
         <Confirm
-          title="Paket sudah di tangan Anda?"
-          body={`${order.payment === 'cod' ? `Pastikan ${rupiah(order.total)} sudah dibayar ke kurir. ` : ''}Setelah ini pesanan selesai dan tidak bisa dibatalkan.`}
-          action="Ya, sudah sampai"
+          title={pickup ? 'Barang sudah diambil di toko?' : 'Paket sudah di tangan Anda?'}
+          body={`${order.payment === 'cod' ? `Pastikan ${rupiah(order.total)} sudah dibayar ke kurir. ` : order.payment === 'toko' ? `Pastikan ${rupiah(order.total)} sudah dibayar di kasir. ` : ''}Setelah ini pesanan selesai dan tidak bisa dibatalkan.`}
+          action={pickup ? 'Ya, sudah diambil' : 'Ya, sudah sampai'}
           onConfirm={() => {
             if (!advanceOrder(order.id, 'diterima')) return toast('Status pesanan sudah berubah.')
             ringAll()

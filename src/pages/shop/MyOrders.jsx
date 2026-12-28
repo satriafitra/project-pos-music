@@ -6,7 +6,7 @@ import clsx from 'clsx'
 import ProductPhoto from '../../features/shop/ProductPhoto'
 import { OrderTag } from '../../features/orders/OrderBits'
 import { friendlyDate, rupiah } from '../../lib/format'
-import { groupUnits, itemsOf, quoteOrder } from '../../lib/orders'
+import { groupUnits, isDeferredPay, isPickup, itemsOf, quoteOrder } from '../../lib/orders'
 import { useAccount } from '../../store/useAccount'
 import { useShop } from '../../store/useShop'
 
@@ -18,13 +18,13 @@ const VIEWS = [
   { id: 'sampai', label: 'Sampai', test: (o) => o.status === 'diterima' },
   { id: 'batal', label: 'Dibatalkan', test: (o) => o.status === 'dibatalkan' },
 ]
-const waitsForPay = (o) => o.status === 'baru' && o.payment !== 'cod' && !o.claimed
+const waitsForPay = (o) => o.status === 'baru' && !isDeferredPay(o.payment) && !o.claimed
 
 /* What the buyer can do next with an order, as the last line of its card. */
 function nextStep(o, reviews) {
   if (o.status === 'draf') return 'Lanjut pesan atau batalkan'
   if (waitsForPay(o)) return 'Selesaikan pembayaran'
-  if (o.status === 'dikirim') return 'Konfirmasi kalau sudah sampai'
+  if (o.status === 'dikirim') return isPickup(o) ? 'Siap diambil di toko' : 'Konfirmasi kalau sudah sampai'
   if (o.status === 'diterima' && !reviews.some((r) => r.orderNo === o.no)) return 'Beri ulasan'
   return 'Lihat detail'
 }

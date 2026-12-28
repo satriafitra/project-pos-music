@@ -52,12 +52,13 @@ export function voucherCut(voucher, lines, fee) {
 }
 
 /* Why this voucher cannot be used on these lines, or an empty string when it can. */
-export function voucherProblem(voucher, { lines, orders, accountId, products }) {
+export function voucherProblem(voucher, { lines, orders, accountId, products, fee }) {
   const state = voucherState(voucher, orders)
   if (state === 'mati') return 'Voucher ini sedang tidak berlaku.'
   if (state === 'jadwal') return `Baru berlaku ${formatDate(voucher.from)}.`
   if (state === 'lewat') return `Sudah berakhir ${formatDate(voucher.until)}.`
   if (state === 'habis') return 'Kuotanya sudah habis.'
+  if (voucher.type === 'ongkir' && fee === 0) return 'Tidak perlu voucher ongkir untuk ambil di toko.'
   if (accountId && usesOf(voucher, orders, accountId) >= voucher.perBuyer) return `Sudah Anda pakai ${voucher.perBuyer} kali, batasnya segitu per pembeli.`
   const mine = lines.filter((l) => inScope(voucher, l))
   if (!mine.length) return `Hanya untuk ${scopeLabel(voucher, products)}.`

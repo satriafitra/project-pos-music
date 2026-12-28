@@ -1,4 +1,4 @@
-import { cartTotals, lineGross, lineTotal, QRIS_LIMIT } from './pricing'
+import { cartTotals, COD_LIMIT, lineGross, lineTotal, QRIS_LIMIT } from './pricing'
 import { makeLine, stockOf, unitsOf, variantLabel, variantOf } from './variants'
 import { voucherCut, voucherProblem } from './vouchers'
 
@@ -18,10 +18,15 @@ export const ORDER_STATUSES = [...ORDER_STAGES, CANCELLED]
 export const statusLabel = (id) => [DRAFT, ...ORDER_STATUSES].find((s) => s.id === id)?.label ?? id
 export const isOpenOrder = (o) => ['baru', 'dikemas', 'dikirim'].includes(o.status)
 
+export const PICKUP_SHIPPING = { id: 'ambil', label: 'Ambil di toko', eta: 'Siap setelah disiapkan kasir', fee: 0 }
+export const isPickup = (o) => o?.shipping?.id === PICKUP_SHIPPING.id || o?.shippingId === PICKUP_SHIPPING.id
+export const isDeferredPay = (payment) => payment === 'cod' || payment === 'toko'
+
 export const ONLINE_METHODS = [
   { id: 'transfer', label: 'Transfer bank', note: 'Kasir mencocokkan mutasi sebelum pesanan dikemas.' },
   { id: 'qris', label: 'QRIS', note: 'Untuk pesanan sampai Rp10 juta.' },
   { id: 'cod', label: 'Bayar di tempat (COD)', note: 'Bayar ke kurir saat paket sampai.' },
+  { id: 'toko', label: 'Bayar di toko', note: 'Coba barangnya dulu, lalu bayar langsung di kasir saat ambil.' },
 ]
 
 /* The buyer can cancel until the parcel leaves the shop. Staff can also cancel a parcel that came back. */
@@ -33,6 +38,7 @@ export function orderTotals(lines, settings, fee, { cut = 0, shipCut = 0 } = {})
   return { gross: t.gross, subtotal: t.subtotal, goods: t.total, tax: t.tax, fee, total: t.total + fee - shipCut, count: t.count }
 }
 export const qrisAllowed = (total) => total <= QRIS_LIMIT
+export const codAllowed = (total, limit = COD_LIMIT) => limit > 0 && total <= limit
 
 /* What a buyer can still order. Units on an open or held ticket at the counter are already spoken for. */
 export function freeUnits({ cart, held }, product, variant) {
@@ -61,8 +67,8 @@ export function quoteOrder(state, { items, shippingId, voucherId, accountId }) {
     if (free < qty) problems.push(`${[p.name, variantLabel(variant)].filter(Boolean).join(', ')} ${free ? `tinggal ${free}` : 'sudah habis'}.`)
     lines.push({ ...makeLine(p, variant), key: `${productId}-${variant?.id ?? ''}`, serial: null, qty })
   }
-  const shipping = state.settings.shipping.find((x) => x.id === shippingId) ?? state.settings.shipping[0]
-  const context = { lines, orders: state.orders, accountId, products: state.products }
+  const shipping = shippingId === PICKUP_SHIPPING.id ? PICKUP_SHIPPING : (state.settings.shipping.find((x) => x.id === shippingId) ?? state.settings.shipping[0])
+  const context = { lines, orders: state.orders, accountId, products: state.products, fee: shipping.fee }
   const voucher = state.vouchers.find((v) => v.id === voucherId)
   const voucherIssue = voucher ? voucherProblem(voucher, context) : ''
   const applied = voucher && !voucherIssue ? { id: voucher.id, code: voucher.code, ...voucherCut(voucher, lines, shipping.fee) } : null

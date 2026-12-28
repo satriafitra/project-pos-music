@@ -1,4 +1,5 @@
 export const QRIS_LIMIT = 10_000_000
+export const COD_LIMIT = 5_000_000
 
 export const METHODS = [
   { id: 'tunai', label: 'Tunai' },
@@ -6,7 +7,8 @@ export const METHODS = [
   { id: 'kartu', label: 'Kartu debit/kredit' },
   { id: 'transfer', label: 'Transfer bank' },
 ]
-export const methodLabel = (id) => (id === 'cod' ? 'COD lewat kurir' : (METHODS.find((m) => m.id === id)?.label ?? id))
+export const methodLabel = (id) =>
+  id === 'cod' ? 'COD lewat kurir' : id === 'toko' ? 'Bayar di toko' : (METHODS.find((m) => m.id === id)?.label ?? id)
 
 export function discountAmount(disc, base) {
   if (!disc?.value) return 0

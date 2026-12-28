@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button, Confirm, Field, MoneyInput, PageHead, Segmented } from '../components/ui'
 import { formatDate } from '../lib/format'
+import { COD_LIMIT } from '../lib/pricing'
 import { saveFile } from '../lib/csv'
 import { exportData, readBackup, useShop } from '../store/useShop'
 import { useUi } from '../store/useUi'
@@ -104,6 +105,9 @@ export default function Settings() {
             </Field>
           ))}
         </div>
+        <Field label="Batas maksimal COD" hint="Kosongkan atau isi 0 untuk menonaktifkan COD di toko online">
+          {(p) => <MoneyInput {...p} value={settings.codLimit ?? COD_LIMIT} onChange={(codLimit) => updateSettings({ codLimit })} />}
+        </Field>
         <Field label="Petunjuk transfer bank" hint="Nama bank, nomor rekening, dan nama pemiliknya">
           {(p) => <textarea {...p} rows={3} className="field py-2" {...text('bankInfo')} />}
         </Field>
