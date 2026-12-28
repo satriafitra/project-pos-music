@@ -45,7 +45,7 @@ export default function Receipt({ sale, className = '' }) {
       <Row label="Total" value={rupiah(sale.total + (sale.shipping ?? 0))} strong />
       {sale.tradeIn && <Row label={`Tukar tambah ${sale.tradeIn.name}`} value={`-${rupiah(sale.tradeIn.value)}`} />}
       {sale.payments.map((p, i) => (
-        <Row key={i} label={methodLabel(p.method)} value={rupiah(p.tendered ?? p.amount)} />
+        <Row key={i} label={p.ref ? `${methodLabel(p.method)} (${p.ref})` : methodLabel(p.method)} value={rupiah(p.tendered ?? p.amount)} />
       ))}
       {sale.change > 0 && <Row label="Kembali" value={rupiah(sale.change)} />}
       {rest > 0 && <Row label="Belum dibayar" value={rupiah(rest)} strong />}

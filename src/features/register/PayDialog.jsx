@@ -1,26 +1,48 @@
 import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { TrashIcon } from '@phosphor-icons/react'
+import { CopyIcon, TrashIcon } from '@phosphor-icons/react'
 import { Button, Dialog, Field, IconButton, MoneyInput, Segmented } from '../../components/ui'
 import Money from '../../components/Money'
 import { rupiah } from '../../lib/format'
 import { cashSuggestions, METHODS, methodLabel, QRIS_LIMIT } from '../../lib/pricing'
+import { useShop } from '../../store/useShop'
+import { useUi } from '../../store/useUi'
 
 const MIN_DP = 0.2
+const REF_HINT = {
+  kartu: 'Mis. BCA 4 digit akhir atau kode approval EDC',
+  transfer: 'Mis. BCA a.n. Budi atau nomor referensi',
+  qris: 'Mis. RRN atau nama e-wallet',
+}
 
 export default function PayDialog({ due, title = 'Pembayaran', allowDeposit, depositHint, onClose, onDone }) {
+  const settings = useShop((s) => s.settings)
+  const toast = useUi((s) => s.toast)
   const [payments, setPayments] = useState([])
   const [method, setMethod] = useState('tunai')
   const paid = payments.reduce((s, p) => s + p.amount, 0)
   const left = due - paid
   const [amount, setAmount] = useState(due)
+  const [ref, setRef] = useState('')
   const [error, setError] = useState('')
   const change = method === 'tunai' ? Math.max(0, amount - left) : 0
   const covers = amount >= left
+  const bank = settings.bank ?? {}
+  const hasBank = Boolean(bank.name || bank.number || bank.holder)
+
+  const copy = async (text, label) => {
+    try {
+      await navigator.clipboard.writeText(String(text))
+      toast(`${label} disalin.`)
+    } catch {
+      toast(`${label}: ${text}`)
+    }
+  }
 
   const choose = (m) => {
     setMethod(m)
     setError('')
+    setRef('')
     setAmount(m === 'qris' ? Math.min(left, QRIS_LIMIT) : left)
   }
 
@@ -31,7 +53,12 @@ export default function PayDialog({ due, title = 'Pembayaran', allowDeposit, dep
     return ''
   }
 
-  const entry = () => ({ method, amount: Math.min(amount, left), tendered: amount })
+  const entry = () => ({
+    method,
+    amount: Math.min(amount, left),
+    tendered: amount,
+    ...(method !== 'tunai' && ref.trim() ? { ref: ref.trim() } : {}),
+  })
 
   const finish = () => {
     const p = problem()
@@ -47,6 +74,7 @@ export default function PayDialog({ due, title = 'Pembayaran', allowDeposit, dep
     const next = [...payments, entry()]
     const rest = due - next.reduce((s, x) => s + x.amount, 0)
     setPayments(next)
+    setRef('')
     setAmount(method === 'qris' ? Math.min(rest, QRIS_LIMIT) : rest)
   }
 
@@ -112,7 +140,38 @@ export default function PayDialog({ due, title = 'Pembayaran', allowDeposit, dep
             </div>
           )}
           {method === 'kartu' && <p className="text-soft">Gesek atau tempel kartu di mesin EDC, lalu selesaikan setelah struk EDC keluar.</p>}
-          {method === 'transfer' && <p className="text-soft">Cek mutasi rekening toko sebelum menyelesaikan pembayaran.</p>}
+          {method === 'transfer' && (
+            <div className="space-y-2">
+              {hasBank ? (
+                <div className="rounded-ctl bg-sunken px-4 py-3 text-sm">
+                  <p className="font-semibold">{bank.name || 'Rekening toko'}</p>
+                  {bank.number && (
+                    <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
+                      <span className="wide text-lg tracking-wide">{bank.number}</span>
+                      <button
+                        type="button"
+                        onClick={() => copy(bank.number, 'Nomor rekening')}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-panel px-3 text-sm font-semibold text-ink transition-colors hover:bg-line"
+                      >
+                        <CopyIcon weight="bold" size={15} aria-hidden="true" />
+                        Salin
+                      </button>
+                    </div>
+                  )}
+                  {bank.holder && <p className="text-soft">a.n. {bank.holder}</p>}
+                  {settings.bankInfo && <p className="mt-1.5 whitespace-pre-line text-soft">{settings.bankInfo}</p>}
+                </div>
+              ) : (
+                settings.bankInfo && <p className="whitespace-pre-line rounded-ctl bg-sunken px-4 py-3 text-sm">{settings.bankInfo}</p>
+              )}
+              <p className="text-soft">Cek mutasi rekening toko sebelum menyelesaikan pembayaran.</p>
+            </div>
+          )}
+          {method !== 'tunai' && left > 0 && (
+            <Field label="Catatan / referensi (boleh kosong)" hint="Tercetak di struk dan membantu rekonsiliasi shift">
+              {(p) => <input {...p} className="field" autoComplete="off" maxLength={60} placeholder={REF_HINT[method]} value={ref} onChange={(e) => setRef(e.target.value)} />}
+            </Field>
+          )}
           {!allowDeposit && depositHint && !covers && <p className="text-sm text-soft">{depositHint}</p>}
         </div>
 
@@ -122,9 +181,12 @@ export default function PayDialog({ due, title = 'Pembayaran', allowDeposit, dep
           {payments.length > 0 && (
             <ul className="mt-4 divide-y divide-line border-y border-line">
               {payments.map((p, i) => (
-                <li key={i} className="flex items-center justify-between">
-                  <span>
-                    <span className="block text-sm text-soft">{methodLabel(p.method)}</span>
+                <li key={i} className="flex items-center justify-between py-1.5">
+                  <span className="min-w-0 pr-2">
+                    <span className="block text-sm text-soft">
+                      {methodLabel(p.method)}
+                      {p.ref && ` • ${p.ref}`}
+                    </span>
                     {rupiah(p.amount)}
                   </span>
                   <IconButton label={`Hapus pembayaran ${methodLabel(p.method)}`} icon={TrashIcon} size={18} onClick={() => dropPart(i)} />
