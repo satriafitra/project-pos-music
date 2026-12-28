@@ -89,7 +89,7 @@ function Item({ order, item }) {
 export default function RateItems({ order }) {
   const items = [...new Map(groupUnits(order.lines).map((g) => [g.productId, g])).values()]
   return (
-    <section aria-labelledby="ulas" className="rounded-panel bg-panel p-5 shadow-soft sm:p-7">
+    <section aria-labelledby="ulas">
       <h2 id="ulas" className="wide text-2xl">
         Bagaimana barangnya?
       </h2>

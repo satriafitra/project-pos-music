@@ -206,7 +206,8 @@ export default function ShopShell() {
         </ul>
       </nav>
       <Flights />
-      <Toasts />
+      {/* Clear of the bar that carries the price and the buy button. */}
+      <Toasts className="bottom-38" />
     </div>
   )
 }

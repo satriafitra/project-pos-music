@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { XIcon } from '@phosphor-icons/react'
+import clsx from 'clsx'
 import { useUi } from '../store/useUi'
 
 export function Flights() {
@@ -27,13 +28,13 @@ export function Flights() {
   ))
 }
 
-export function Toasts() {
+export function Toasts({ className = 'bottom-24' }) {
   const toasts = useUi((s) => s.toasts)
   const dismiss = useUi((s) => s.dismiss)
   return (
     <div
       role="status"
-      className="on-bar pointer-events-none fixed inset-x-3 bottom-24 z-50 flex flex-col items-center gap-2 lg:bottom-6"
+      className={clsx('on-bar pointer-events-none fixed inset-x-3 z-50 flex flex-col items-center gap-2 lg:bottom-6', className)}
     >
       <AnimatePresence>
         {toasts.map((t) => (

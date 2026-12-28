@@ -3,11 +3,12 @@ import { Link, useParams } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowLeftIcon, ShoppingBagIcon, StarIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
-import { Button, Empty } from '../../components/ui'
+import { Button, Empty, IconButton } from '../../components/ui'
 import Money from '../../components/Money'
 import ProductCard, { CARD_GRID } from '../../features/shop/ProductCard'
 import ProductPhoto from '../../features/shop/ProductPhoto'
 import Reviews from '../../features/shop/Reviews'
+import { BuyBar, Slip } from '../../features/shop/Slip'
 import Stepper from '../../features/shop/Stepper'
 import Sticker from '../../features/shop/Sticker'
 import VariantPicker from '../../features/shop/VariantPicker'
@@ -48,6 +49,8 @@ function Details({ product, state, stats, vouchers, reviews }) {
   const label = variantLabel(variant)
   const shown = variant?.photo ?? product.photo
   const pictured = product.variants?.find((v) => (v.photo ?? product.photo) === shown)
+  const buy = () => order([{ productId: product.id, variantId: variant?.id ?? null, qty }])
+  const addToBasket = () => add(product, { variant, qty, img: photo.current?.querySelector('img') })
   const otherColor = product.photo && variant?.color && pictured?.color !== variant.color
 
   return (
@@ -107,9 +110,7 @@ function Details({ product, state, stats, vouchers, reviews }) {
           </section>
         </div>
 
-        <section aria-label="Beli barang ini" className="overflow-hidden rounded-panel bg-panel shadow-soft lg:col-start-2 xl:sticky xl:top-28 xl:col-start-3">
-          <div aria-hidden="true" className="stripes h-3" />
-          <div className="p-5 sm:p-6">
+        <Slip aria-label="Beli barang ini" className="lg:col-start-2 xl:sticky xl:top-28 xl:col-start-3">
             <h2 className="wide text-xl">Atur jumlah</h2>
             {label && <p className="mt-2 border-b border-line pb-3">{label}</p>}
             {free > 0 ? (
@@ -125,11 +126,11 @@ function Details({ product, state, stats, vouchers, reviews }) {
                     <Money value={price * qty} className="wide text-2xl" />
                   </span>
                 </div>
-                <div className="mt-4 grid gap-3">
-                  <Button variant="pay" className="min-h-13! text-lg" onClick={() => order([{ productId: product.id, variantId: variant?.id ?? null, qty }])}>
+                <div className="mt-5 grid gap-3 max-lg:hidden">
+                  <Button variant="pay" className="min-h-13! text-lg" onClick={buy}>
                     Beli sekarang
                   </Button>
-                  <Button variant="main" icon={ShoppingBagIcon} className="min-h-13!" onClick={() => add(product, { variant, qty, img: photo.current?.querySelector('img') })}>
+                  <Button icon={ShoppingBagIcon} className="min-h-13!" onClick={addToBasket}>
                     Masukkan keranjang
                   </Button>
                 </div>
@@ -137,8 +138,7 @@ function Details({ product, state, stats, vouchers, reviews }) {
             ) : (
               <p className="mt-3 rounded-ctl bg-sunken px-4 py-3">{product.variants?.some(stockOf) ? 'Varian ini habis. Pilih warna atau versi lain.' : 'Semua unit sudah terjual atau sedang dipegang pembeli lain di toko.'}</p>
             )}
-          </div>
-        </section>
+        </Slip>
       </div>
 
       <div className="min-w-0 space-y-6">
@@ -167,6 +167,20 @@ function Details({ product, state, stats, vouchers, reviews }) {
           <Reviews reviews={reviews} stats={stats} />
         </section>
       </div>
+      {free > 0 && (
+        <BuyBar>
+          <p className="min-w-0 leading-tight max-[359px]:sr-only">
+            <span className="block text-sm text-soft">{qty > 1 ? `${qty} barang` : 'Harga'}</span>
+            <Money value={price * qty} className="wide text-lg" />
+          </p>
+          <div className="ml-auto flex gap-2">
+            <IconButton label="Masukkan keranjang" icon={ShoppingBagIcon} className="size-13! border border-edge" onClick={addToBasket} />
+            <Button variant="pay" className="min-h-13! px-5!" onClick={buy}>
+              Beli sekarang
+            </Button>
+          </div>
+        </BuyBar>
+      )}
     </div>
   )
 }

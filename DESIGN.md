@@ -53,7 +53,11 @@ Bentuk khas halaman ini: gelombang tiga warna di batas bagian (`Wave`), tombol y
 - **Stiker diskon** adalah stiker bergerigi khas sampul piringan hitam, miring di sudut kiri atas foto. Hanya muncul kalau admin memang memasang diskon, dan angkanya sama dengan yang dipotong.
 - **Voucher** digambar sebagai karcis konser dengan takikan dan garis sobek. Warna menandai jenisnya: amber persen, fern rupiah, rust ongkir. Yang tidak bisa dipakai menjadi pucat dan menyebut alasannya.
 - **Pilihan warna** selalu memakai contoh warna dan namanya. Kalau foto menampilkan warna lain, halaman detail mengatakannya.
-- **Sebelum memesan** hanya ada satu tombol berwarna penuh, Pesan sekarang. Batalkan pesanan berupa garis di bawahnya.
+- **Nota** adalah satu-satunya benda di halaman beli: kertas struk dengan tepi bawah sobek, berisi harga dan tombolnya. Barang, pengiriman, voucher, dan pembayaran ditulis langsung di atas halaman tanpa kartu, supaya mata selalu kembali ke nota. Di ponsel total dan tombolnya menempel di atas menu.
+- **Sebelum memesan** hanya ada satu tombol berwarna penuh di nota, Pesan sekarang. Batalkan pesanan cukup tautan di bawahnya. Cara bayar yang tidak bisa dipakai ditulis sebagai kalimat beserta alasannya, bukan pilihan yang dimatikan.
+- **Voucher di halaman pesan** hanya satu karcis: yang sedang dipakai, atau yang paling hemat. Sisanya ada di panel samping.
+- **Detail pesanan** dibuka dengan statusnya dalam kata sehari-hari (Tinggal dibayar, Dalam perjalanan) di atas leher gitar, bersama satu tombol yang cocok untuk tahap itu. Nomor pesanan hanya keterangan kecil.
+- **PPN yang sudah termasuk harga** ditulis di bawah total, karena bukan angka yang ikut dijumlahkan.
 - **Barang tanpa foto** memakai label bergaris dengan namanya, tidak pernah foto barang lain.
 
 ## Layar buka kasir

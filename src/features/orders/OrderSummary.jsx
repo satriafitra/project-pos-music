@@ -8,21 +8,28 @@ export default function OrderSummary({ order, showSerials }) {
     <>
       <ul>
         {groupUnits(order.lines).map((g) => (
-          <li key={g.id} className="flex items-center gap-4 border-b border-line py-3">
+          <li key={g.id} className="flex gap-4 border-b border-line py-4">
             <ProductPhoto product={g} bare className="size-16 shrink-0 rounded-ctl" sizes="64px" />
             <div className="min-w-0 flex-1">
-              <p className="font-semibold leading-snug">{g.name}</p>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                <p className="font-semibold leading-snug">{g.name}</p>
+                <p className="font-semibold">{rupiah(g.net)}</p>
+              </div>
               {g.variantLabel && <p className="text-sm">{g.variantLabel}</p>}
-              <p className="slim text-sm text-soft">
-                {g.qty} x {rupiah(g.net / g.qty)}
-                {g.disc?.type === 'pct' && g.disc.value > 0 && `, diskon ${g.disc.value}%`}
-                {showSerials && g.serials.length > 0 && `, SN ${g.serials.join(', ')}`}
-              </p>
+              {(g.qty > 1 || g.net < g.gross) && (
+                <p className="text-sm text-soft">
+                  {g.qty > 1 && `${g.qty} x ${rupiah(g.net / g.qty)}`}
+                  {g.qty > 1 && g.net < g.gross && ', '}
+                  {g.net < g.gross && (
+                    <>
+                      {g.qty > 1 ? 'dari' : 'Dari'} <s>{rupiah(g.gross)}</s>
+                      {g.disc?.type === 'pct' && `, diskon ${g.disc.value}%`}
+                    </>
+                  )}
+                </p>
+              )}
+              {showSerials && g.serials.length > 0 && <p className="slim text-sm text-soft">Nomor seri {g.serials.join(', ')}</p>}
             </div>
-            <p className="shrink-0 text-right font-semibold">
-              {rupiah(g.net)}
-              {g.net < g.gross && <s className="block text-sm font-normal text-soft">{rupiah(g.gross)}</s>}
-            </p>
           </li>
         ))}
       </ul>
@@ -53,12 +60,12 @@ export function PriceRows({ order }) {
           <dd className="font-semibold text-alert">-{rupiah(cut)}</dd>
         </div>
       )}
-      <div>
-        <dt className="text-soft">
-          {order.taxIncluded ? 'Termasuk PPN' : 'PPN'} {order.ppn}%
-        </dt>
-        <dd>{rupiah(order.tax)}</dd>
-      </div>
+      {!order.taxIncluded && (
+        <div>
+          <dt className="text-soft">PPN {order.ppn}%</dt>
+          <dd>{rupiah(order.tax)}</dd>
+        </div>
+      )}
       <div>
         <dt className="text-soft">Ongkos kirim, {order.shipping.label.toLowerCase()}</dt>
         <dd>{rupiah(order.shipping.fee)}</dd>
@@ -69,10 +76,17 @@ export function PriceRows({ order }) {
           <dd className="font-semibold text-alert">-{rupiah(shipCut)}</dd>
         </div>
       )}
-      <div className="items-baseline pt-2">
+      <div className="mt-4! items-baseline border-t-2 border-dashed border-line pt-4">
         <dt className="font-semibold">Total</dt>
-        <dd className="wide text-2xl">{rupiah(order.total)}</dd>
+        <dd className="wide text-[26px]">{rupiah(order.total)}</dd>
       </div>
+      {/* Tax inside the price is not one more amount to add up, so it stands under the total. */}
+      {order.taxIncluded && (
+        <div className="text-sm text-soft">
+          <dt>Sudah termasuk PPN {order.ppn}%</dt>
+          <dd>{rupiah(order.tax)}</dd>
+        </div>
+      )}
     </dl>
   )
 }

@@ -1,12 +1,11 @@
 import { motion } from 'motion/react'
 import clsx from 'clsx'
-import { isPickup, TRACK_STAGES } from '../../lib/orders'
+import { isDeferredPay, isPickup, stageLabel, TRACK_STAGES } from '../../lib/orders'
 import { friendlyDate } from '../../lib/format'
 
 /* Progress on a guitar neck: each stage is a fret, and the played note is where the parcel is now. */
-export default function OrderTrack({ order }) {
+export default function OrderTrack({ order, className = 'rounded-ctl' }) {
   const pickup = isPickup(order)
-  const labelOf = (s) => (pickup ? ({ dikemas: 'Disiapkan', dikirim: 'Siap diambil', diterima: 'Diambil' }[s.id] ?? s.short) : s.short)
   const waiting = order.status === 'baru'
   const at = waiting ? 0 : TRACK_STAGES.findIndex((s) => s.id === order.status)
   const placed = order.history.some((h) => h.status === 'baru')
@@ -22,7 +21,7 @@ export default function OrderTrack({ order }) {
     )
   }
   return (
-    <div className="overflow-hidden rounded-ctl bg-cocoa text-cream">
+    <div className={clsx('overflow-hidden bg-cocoa text-cream', className)}>
       <div className="relative h-20 border-l-[7px] border-cream">
         {[24, 50, 76].map((top, i) => (
           <span key={top} aria-hidden="true" className="absolute inset-x-0 bg-cream/35" style={{ top: `${top}%`, height: 1 + i }} />
@@ -50,8 +49,8 @@ export default function OrderTrack({ order }) {
       <ol className="grid grid-cols-3 border-l-[7px] border-transparent py-3">
         {TRACK_STAGES.map((s, i) => (
           <li key={s.id} aria-current={i === at ? 'step' : undefined} className="px-1 text-center leading-tight">
-            <span className={clsx('slim block text-[13px] sm:text-[15px]', i === at && 'font-bold')}>{labelOf(s)}</span>
-            <span className="slim block text-[12px] text-on-bar-soft sm:text-[13px]">{waiting && i === 0 ? 'Menunggu dicek kasir' : i <= at && when(s.id) ? friendlyDate(when(s.id)) : <span className="sr-only">belum</span>}</span>
+            <span className={clsx('slim block text-[13px] sm:text-[15px]', i === at && 'font-bold')}>{stageLabel(s.id, pickup)}</span>
+            <span className="slim block text-[12px] text-on-bar-soft sm:text-[13px]">{waiting && i === 0 ? (order.claimed || isDeferredPay(order.payment) ? 'Menunggu dicek kasir' : 'Menunggu pembayaran') : i <= at && when(s.id) ? friendlyDate(when(s.id)) : <span className="sr-only">belum</span>}</span>
           </li>
         ))}
       </ol>

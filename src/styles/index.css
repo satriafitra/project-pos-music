@@ -178,6 +178,14 @@
   -webkit-mask: radial-gradient(circle 9px at var(--stub) 0, transparent 8.5px, #000 9px) top / 100% 51% no-repeat, radial-gradient(circle 9px at var(--stub) 100%, transparent 8.5px, #000 9px) bottom / 100% 51% no-repeat;
   mask: radial-gradient(circle 9px at var(--stub) 0, transparent 8.5px, #000 9px) top / 100% 51% no-repeat, radial-gradient(circle 9px at var(--stub) 100%, transparent 8.5px, #000 9px) bottom / 100% 51% no-repeat;
 }
+/* Paper torn off a till roll: straight on top, small teeth along the bottom. The shadow goes on a parent, because a mask cuts it off. */
+@utility slip {
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at 50% 100%, transparent, #000 1deg 89deg, transparent 90deg) bottom / 16px 8px repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at 50% 100%, transparent, #000 1deg 89deg, transparent 90deg) bottom / 16px 8px repeat-x;
+}
+@utility slip-shadow {
+  filter: drop-shadow(0 8px 10px rgb(74 44 26 / 0.16));
+}
 @utility slim {
   font-stretch: 80%;
 }

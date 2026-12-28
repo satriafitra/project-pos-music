@@ -16,6 +16,8 @@ export const CANCELLED = { id: 'dibatalkan', label: 'Dibatalkan', short: 'Dibata
 export const TRACK_STAGES = ORDER_STAGES.slice(1)
 export const ORDER_STATUSES = [...ORDER_STAGES, CANCELLED]
 export const statusLabel = (id) => [DRAFT, ...ORDER_STATUSES].find((s) => s.id === id)?.label ?? id
+/* An order picked up at the shop is never sent, so its stages have their own names. */
+export const stageLabel = (id, pickup) => (pickup && { dikemas: 'Disiapkan', dikirim: 'Siap diambil', diterima: 'Diambil' }[id]) || statusLabel(id)
 export const isOpenOrder = (o) => ['baru', 'dikemas', 'dikirim'].includes(o.status)
 
 export const PICKUP_SHIPPING = { id: 'ambil', label: 'Ambil di toko', eta: 'Siap setelah disiapkan kasir', fee: 0 }
