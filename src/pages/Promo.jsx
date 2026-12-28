@@ -24,7 +24,9 @@ function VoucherCard({ voucher, onEdit, onRemove }) {
   const toast = useUi((s) => s.toast)
   const used = usesOf(voucher, orders)
   const state = voucherState(voucher, orders)
-  const given = orders.filter((o) => o.voucher?.id === voucher.id && o.status !== 'dibatalkan').reduce((s, o) => s + o.voucher.cut + o.voucher.shipCut, 0)
+  const given = orders
+    .filter((o) => o.voucher?.id === voucher.id && o.status !== 'draf' && o.status !== 'dibatalkan')
+    .reduce((s, o) => s + o.voucher.cut + o.voucher.shipCut, 0)
   return (
     <motion.li layout="position" transition={{ duration: 0.25 }} className="overflow-hidden rounded-panel bg-panel shadow-soft">
       <VoucherTicket voucher={voucher} products={products} off={state !== 'aktif'} className="border-b border-line" />

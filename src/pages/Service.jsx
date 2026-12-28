@@ -119,7 +119,8 @@ export default function Service() {
                     onDrop={(e) => {
                       e.preventDefault()
                       const id = e.dataTransfer.getData('text/plain')
-                      if (jobs.some((j) => j.id === id)) moveJob(id, stage.id)
+                      const found = jobs.find((j) => j.id === id)
+                      if (found && found.stage !== stage.id) moveJob(id, stage.id)
                       setOver(null)
                       setDrag(null)
                     }}

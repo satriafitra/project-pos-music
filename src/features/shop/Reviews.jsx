@@ -41,20 +41,24 @@ export default function Reviews({ reviews, stats }) {
         </ul>
       </div>
       <div>
-        <ul>
-          {written.slice(0, all ? undefined : FIRST).map((r) => (
-            <li key={r.id} className="border-b border-line py-4 first:pt-0 last:border-b-0">
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <strong>{r.name}</strong>
-                <Stars value={r.stars} />
-                <span className="text-sm text-soft">{formatDate(r.at)}</span>
-                {r.sample && <Tag>Ulasan contoh</Tag>}
-              </p>
-              {r.variantLabel && <p className="text-sm text-soft">Varian: {r.variantLabel}</p>}
-              <p className="mt-1.5 max-w-[65ch]">{r.text}</p>
-            </li>
-          ))}
-        </ul>
+        {written.length === 0 ? (
+          <p className="text-soft">Pembeli memberi bintang tanpa ulasan tertulis.</p>
+        ) : (
+          <ul>
+            {written.slice(0, all ? undefined : FIRST).map((r) => (
+              <li key={r.id} className="border-b border-line py-4 first:pt-0 last:border-b-0">
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <strong>{r.name}</strong>
+                  <Stars value={r.stars} />
+                  <span className="text-sm text-soft">{formatDate(r.at)}</span>
+                  {r.sample && <Tag>Ulasan contoh</Tag>}
+                </p>
+                {r.variantLabel && <p className="text-sm text-soft">Varian: {r.variantLabel}</p>}
+                <p className="mt-1.5 max-w-[65ch]">{r.text}</p>
+              </li>
+            ))}
+          </ul>
+        )}
         {written.length > FIRST && (
           <Button className="mt-3" onClick={() => setAll(!all)}>
             {all ? 'Ringkas ulasan' : `Lihat ${written.length - FIRST} ulasan lain`}

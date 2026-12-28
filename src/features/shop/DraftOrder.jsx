@@ -370,13 +370,7 @@ export default function DraftOrder({ order, onPlaced }) {
                   Ya, lanjutkan
                 </Button>
               ) : (
-                <Button
-                  variant="pay"
-                  onClick={() => {
-                    close()
-                    place()
-                  }}
-                >
+                <Button variant="pay" onClick={place}>
                   Ya, pesan sekarang
                 </Button>
               )}

@@ -129,7 +129,7 @@ function Details({ product, state, stats, vouchers, reviews }) {
                   <Button variant="pay" className="min-h-13! text-lg" onClick={() => order([{ productId: product.id, variantId: variant?.id ?? null, qty }])}>
                     Beli sekarang
                   </Button>
-                  <Button variant="main" icon={ShoppingBagIcon} className="min-h-13!" onClick={() => add(product, { variant, qty, img: photo.current.querySelector('img') })}>
+                  <Button variant="main" icon={ShoppingBagIcon} className="min-h-13!" onClick={() => add(product, { variant, qty, img: photo.current?.querySelector('img') })}>
                     Masukkan keranjang
                   </Button>
                 </div>

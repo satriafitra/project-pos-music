@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowLeftIcon, SignOutIcon } from '@phosphor-icons/react'
@@ -24,10 +24,12 @@ export default function OpenStore() {
   const [cashier, setCashier] = useState(account.name)
   const [cash, setCash] = useState(last?.counted ?? 0)
   const [leaving, setLeaving] = useState(false)
+  const timer = useRef(null)
 
   useEffect(() => {
     document.title = 'Buka kasir | Senar'
     window.scrollTo(0, 0)
+    return () => clearTimeout(timer.current)
   }, [])
 
   if (shift && !leaving) return <Navigate to="/kasir" replace />
@@ -41,10 +43,11 @@ export default function OpenStore() {
 
   const submit = (e) => {
     e.preventDefault()
+    if (leaving) return
     openShift(cashier.trim() || account.name, cash)
     setLeaving(true)
     ringAll()
-    setTimeout(() => navigate('/kasir'), 480)
+    timer.current = setTimeout(() => navigate('/kasir'), 480)
   }
 
   // --g is the guitar's width. Its neck runs at 48.6% of its height, and the tag hangs from there.
@@ -145,8 +148,8 @@ export default function OpenStore() {
                     {(p) => <MoneyInput {...p} className="[&_input]:min-h-12!" value={cash} onChange={setCash} />}
                   </Field>
                 </div>
-                <Button type="submit" variant="main" className="mt-5 min-h-14! w-full text-lg">
-                  Masuk ke kasir
+                <Button type="submit" variant="main" disabled={leaving} className="mt-5 min-h-14! w-full text-lg">
+                  {leaving ? 'Membuka kasir...' : 'Masuk ke kasir'}
                 </Button>
                 <p className="mt-3 text-center text-sm text-soft">Masuk sebagai {account.username}</p>
               </form>

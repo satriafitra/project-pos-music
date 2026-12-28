@@ -71,6 +71,12 @@ export function groupLines(sales, keyOf) {
 
 export function byMethod(sales) {
   const map = new Map()
-  for (const s of sales) for (const p of s.payments) map.set(p.method, (map.get(p.method) ?? 0) + p.amount)
-  return [...map].map(([key, value]) => ({ key, value })).sort((a, b) => b.value - a.value)
+  for (const s of sales) {
+    for (const p of s.payments) map.set(p.method, (map.get(p.method) ?? 0) + p.amount)
+    for (const r of s.returns ?? []) map.set(r.method, (map.get(r.method) ?? 0) - (r.amount + (r.shipping ?? 0)))
+  }
+  return [...map]
+    .map(([key, value]) => ({ key, value: Math.max(0, value) }))
+    .filter((m) => m.value > 0)
+    .sort((a, b) => b.value - a.value)
 }

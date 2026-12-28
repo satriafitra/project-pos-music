@@ -9,7 +9,10 @@ import { JOB_STAGES, useShop } from '../store/useShop'
 
 function Detail({ customer, sales, onClose, onEdit }) {
   const jobs = useShop((s) => s.jobs).filter((j) => j.customerId === customer.id)
-  const owned = sales.flatMap((s) => s.lines.filter((l) => l.serial).map((l) => ({ ...l, at: s.at })))
+  const owned = sales.flatMap((s) => {
+    const gone = new Set((s.returns ?? []).flatMap((r) => r.keys))
+    return s.lines.filter((l) => l.serial && !gone.has(l.key)).map((l) => ({ ...l, at: s.at }))
+  })
   return (
     <Dialog
       side

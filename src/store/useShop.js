@@ -303,7 +303,7 @@ export const useShop = create(
         if (draft.payment === 'toko' && shipping.id !== PICKUP_SHIPPING.id) return { error: 'Bayar di toko hanya tersedia untuk pengiriman Ambil di toko.' }
         const lines = quoted.flatMap((l) => {
           const p = s.products.find((x) => x.id === l.productId)
-          if (!p.serials) return [{ ...l, key: uid() }]
+          if (!p?.serials) return [{ ...l, key: uid() }]
           return freeUnits(s, p, variantOf(p, l.variantId)).slice(0, l.qty).map((serial) => ({ ...l, key: uid(), serial, qty: 1 }))
         })
         const { address } = draft
@@ -487,6 +487,7 @@ export const useShop = create(
       checkout: (payments, change) => {
         const s = get()
         const actor = need(s, 'jual')
+        if (!s.shift) return { error: 'Buka shift kasir dulu sebelum menyelesaikan transaksi.' }
         // An online order in another tab may have taken the last unit while this ticket was open.
         const gone = s.cart.lines.find((l) => {
           const p = l.productId && s.products.find((x) => x.id === l.productId)
@@ -550,7 +551,9 @@ export const useShop = create(
         set((s) => {
           need(s, 'transaksi')
           const sale = s.sales.find((x) => x.id === id)
-          const all = [...sale.payments, ...payments.map((p) => ({ ...p, at: now(), shiftId: s.shift.id }))]
+          if (!sale) return s
+          const shiftId = s.shift?.id ?? null
+          const all = [...sale.payments, ...payments.map((p) => ({ ...p, at: now(), shiftId }))]
           const paid = all.reduce((t, p) => t + p.amount, 0)
           return {
             sales: swap(s.sales, { ...sale, payments: all, status: paid >= sale.due ? 'lunas' : 'dp' }),
@@ -561,8 +564,9 @@ export const useShop = create(
         set((s) => {
           const sale = s.sales.find((x) => x.id === id)
           need(s, 'transaksi')
+          if (!sale) return s
           const amount = refundValue(sale, keys)
-          const entry = { at: now(), shiftId: s.shift.id, keys, method, amount, restock }
+          const entry = { at: now(), shiftId: s.shift?.id ?? null, keys, method, amount, restock }
           const returns = [...(sale.returns ?? []), entry]
           const gone = new Set(returns.flatMap((r) => r.keys))
           const full = sale.lines.every((l) => gone.has(l.key))
