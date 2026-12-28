@@ -191,7 +191,7 @@ export default function DraftOrder({ order, onPlaced }) {
                   {!pickup && (
                     <>
                       <LocationPicker lat={form.lat} lng={form.lng} onPick={applyLocation} />
-                      <Field label="Alamat" error={errors.street}>{(p) => <input {...p} className="field" autoComplete="street-address" maxLength={160} {...field('street')} />}</Field>
+                      <Field label="Alamat" error={errors.street}>{(p) => <input {...p} className="field" autoComplete="street-address" maxLength={240} {...field('street')} />}</Field>
                       <Field label="Kota atau kabupaten" error={errors.city}>{(p) => <input {...p} className="field" autoComplete="address-level2" maxLength={60} {...field('city')} />}</Field>
                     </>
                   )}

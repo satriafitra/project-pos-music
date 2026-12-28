@@ -39,33 +39,91 @@ const cleanList = (parts) => {
     })
 }
 
-function parseAddress(data) {
+const withPrefix = (value, prefix, pattern) => {
+  const text = (value ?? '').trim()
+  if (!text) return ''
+  return pattern.test(text) ? text : `${prefix} ${text}`
+}
+
+function parseNominatim(data) {
   const a = data?.address ?? {}
-  const road = a.road || a.pedestrian || a.footway || a.residential || a.path || a.neighbourhood || a.hamlet || ''
-  const roadLine = road && a.house_number ? `${road} No. ${a.house_number}` : road
-  const area = a.village || a.suburb || a.quarter || a.city_district || a.township || ''
-  const city = a.city || a.town || a.county || a.municipality || a.state_district || a.state || ''
-  const streetParts = cleanList([roadLine, area && area.toLowerCase() !== city.toLowerCase() ? area : ''])
-  let street = streetParts.join(', ')
-  if (!street && data?.display_name) {
-    street = data.display_name
+  const roadBase = a.road || a.pedestrian || a.footway || a.residential || a.path || ''
+  const road = roadBase && a.house_number ? `${roadBase} No. ${a.house_number}` : roadBase
+  const village = a.village || a.suburb || a.quarter || a.neighbourhood || a.hamlet || ''
+  const district = a.city_district || a.township || (a.county && a.town ? a.town : '') || ''
+  const regency = a.county || a.city || a.municipality || a.state_district || a.town || ''
+  const province = a.state || ''
+  const postcode = a.postcode || ''
+  const isRegency = Boolean(a.county && !a.city)
+  return { road, village, district, regency, province, postcode, isRegency, fallback: data?.display_name ?? '' }
+}
+
+function parseArcgis(data) {
+  const a = data?.address
+  if (!a) return null
+  const road = (a.Address || '').trim()
+  const village = (a.Neighborhood || '').trim()
+  const district = (a.City || '').trim()
+  const regency = (a.Subregion || a.District || a.MetroArea || a.City || '').trim()
+  const province = (a.Region || '').trim()
+  const postcode = (a.Postal || '').trim()
+  return { road, village, district, regency, province, postcode, fallback: a.LongLabel || '' }
+}
+
+function composeAddress(arc, nom) {
+  const road = arc?.road || nom?.road || ''
+  const village = arc?.village || nom?.village || ''
+  const regency = arc?.regency || nom?.regency || ''
+  const rawDistrict = arc?.district || nom?.district || ''
+  const district = rawDistrict && rawDistrict.toLowerCase() !== village.toLowerCase() ? rawDistrict : ''
+  const province = arc?.province || nom?.province || ''
+  const postcode = arc?.postcode || nom?.postcode || ''
+  const isUrban = /^(kota\b|jakarta\b)/i.test(regency) || (!nom?.isRegency && Boolean(nom && !nom.isRegency && regency && !/^kab/i.test(regency)))
+
+  const villagePart = withPrefix(village, isUrban ? 'Kel.' : 'Desa', /^(desa|kel\.?|kelurahan|kampung|kp\.?)\b/i)
+  const districtPart = withPrefix(district, 'Kec.', /^(kec\.?|kecamatan)\b/i)
+  const regionPart = [province, postcode].filter(Boolean).join(' ')
+
+  let street = cleanList([road, villagePart, districtPart, regionPart]).join(', ')
+  if (!street) {
+    const fallback = arc?.fallback || nom?.fallback || ''
+    street = fallback
       .split(',')
-      .slice(0, 3)
+      .slice(0, 4)
       .map((s) => s.trim())
       .join(', ')
   }
+
   return {
-    street: street.slice(0, 160),
-    city: city.slice(0, 60),
+    street: street.slice(0, 240),
+    city: (regency || province).slice(0, 60),
+    parts: { road, village: villagePart, district: districtPart, regency, province, postcode },
   }
 }
 
-export async function reverseGeocode(lat, lng, signal) {
+async function fetchArcgis(lat, lng, signal) {
+  const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&location=${encodeURIComponent(`${lng},${lat}`)}&langCode=id`
+  const res = await fetch(url, { signal })
+  if (!res.ok) throw new Error('ArcGIS reverse geocode gagal.')
+  const data = await res.json()
+  if (data.error) throw new Error(data.error.message || 'ArcGIS tidak menemukan alamat.')
+  return parseArcgis(data)
+}
+
+async function fetchNominatim(lat, lng, signal) {
   const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1&accept-language=id`
   const res = await fetch(url, { signal, headers: { Accept: 'application/json' } })
-  if (!res.ok) throw new Error('Gagal membaca nama jalan dari koordinat.')
-  const data = await res.json()
-  return parseAddress(data)
+  if (!res.ok) throw new Error('Nominatim reverse geocode gagal.')
+  return parseNominatim(await res.json())
+}
+
+export async function reverseGeocode(lat, lng, signal) {
+  const [arcRes, nomRes] = await Promise.allSettled([fetchArcgis(lat, lng, signal), fetchNominatim(lat, lng, signal)])
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+  const arc = arcRes.status === 'fulfilled' ? arcRes.value : null
+  const nom = nomRes.status === 'fulfilled' ? nomRes.value : null
+  if (!arc && !nom) throw new Error('Gagal membaca detail alamat dari koordinat.')
+  return composeAddress(arc, nom)
 }
 
 export async function searchPlace(query, signal) {
@@ -80,6 +138,5 @@ export async function searchPlace(query, signal) {
     label: r.display_name,
     lat: Number(Number(r.lat).toFixed(6)),
     lng: Number(Number(r.lon).toFixed(6)),
-    ...parseAddress(r),
   }))
 }

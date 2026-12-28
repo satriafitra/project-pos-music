@@ -19,26 +19,21 @@ export default function LocationPicker({ lat, lng, onPick }) {
 
   useEffect(() => () => abortRef.current?.abort(), [])
 
-  const applyCoords = async (nextLat, nextLng, preset) => {
+  const applyCoords = async (nextLat, nextLng) => {
     setError('')
     setResults([])
-    if (preset) {
-      onPick({ lat: nextLat, lng: nextLng, street: preset.street, city: preset.city })
-      setStatus('Titik dipilih. Geser pin di peta kalau kurang pas, lalu lengkapi nomor rumah jika perlu.')
-      return
-    }
     onPick({ lat: nextLat, lng: nextLng })
     abortRef.current?.abort()
     const ctrl = new AbortController()
     abortRef.current = ctrl
     setResolving(true)
-    setStatus('Mengambil nama jalan dari titik koordinat...')
+    setStatus('Mengambil detail jalan, desa, dan kecamatan dari koordinat...')
     try {
       const addr = await reverseGeocode(nextLat, nextLng, ctrl.signal)
       onPick({ lat: nextLat, lng: nextLng, street: addr.street, city: addr.city })
       setStatus(
         addr.street || addr.city
-          ? 'Alamat otomatis terisi dari titik peta. Lengkapi nomor rumah atau patokan bila perlu.'
+          ? 'Detail alamat otomatis terisi (jalan, desa/kelurahan, kecamatan). Lengkapi nomor rumah atau patokan bila perlu.'
           : 'Titik koordinat tersimpan. Tulis alamat jalan secara manual di bawah.',
       )
     } catch (err) {
@@ -167,7 +162,7 @@ export default function LocationPicker({ lat, lng, onPick }) {
                 <li key={r.id}>
                   <button
                     type="button"
-                    onClick={() => applyCoords(r.lat, r.lng, r)}
+                    onClick={() => applyCoords(r.lat, r.lng)}
                     className="flex w-full items-start gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-sunken"
                   >
                     <MapPinIcon weight="fill" size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-rust" />

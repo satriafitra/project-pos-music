@@ -62,7 +62,7 @@ function Details({ account }) {
         <Field label="Nama lengkap" error={errors.name}>{(p) => <input {...p} className="field" autoComplete="name" maxLength={60} {...field('name')} />}</Field>
         <Field label="Nomor telepon" error={errors.phone}>{(p) => <input {...p} type="tel" className="field" autoComplete="tel" {...field('phone')} />}</Field>
         <LocationPicker lat={v.lat} lng={v.lng} onPick={applyLocation} />
-        <Field label="Alamat">{(p) => <input {...p} className="field" autoComplete="street-address" maxLength={160} {...field('street')} />}</Field>
+        <Field label="Alamat">{(p) => <input {...p} className="field" autoComplete="street-address" maxLength={240} {...field('street')} />}</Field>
         <Field label="Kota atau kabupaten">{(p) => <input {...p} className="field" autoComplete="address-level2" maxLength={60} {...field('city')} />}</Field>
       </div>
       <Button type="submit" variant="main" className="mt-5">Simpan data</Button>
