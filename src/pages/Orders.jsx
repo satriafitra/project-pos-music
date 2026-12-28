@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { motion } from 'motion/react'
+import { ArrowSquareOutIcon, MapPinIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { Button, Dialog, Empty, Field, PageHead } from '../components/ui'
 import ProductPhoto from '../features/shop/ProductPhoto'
@@ -9,6 +10,7 @@ import OrderSummary from '../features/orders/OrderSummary'
 import OrderTrack from '../features/orders/OrderTrack'
 import CancelDialog from '../features/orders/CancelDialog'
 import { friendlyDate, number, rupiah } from '../lib/format'
+import { formatCoords, hasCoords, mapsUrl } from '../lib/geo'
 import { isDeferredPay, isPickup, itemsOf, ORDER_STATUSES, staffCanCancel } from '../lib/orders'
 import { methodLabel } from '../lib/pricing'
 import { useShop } from '../store/useShop'
@@ -161,6 +163,18 @@ function OrderPanel({ order, onClose }) {
           <p className="mt-1 font-semibold">{order.address.name}</p>
           <p>{order.address.phone}</p>
           <p>{pickup ? 'Ambil langsung di toko' : `${order.address.street}, ${order.address.city}`}</p>
+          {!pickup && hasCoords(order.address) && (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <span className="slim inline-flex items-center gap-1 text-soft">
+                <MapPinIcon weight="fill" size={15} aria-hidden="true" className="text-rust" />
+                {formatCoords(order.address.lat, order.address.lng)}
+              </span>
+              <a href={mapsUrl(order.address.lat, order.address.lng)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold underline underline-offset-4">
+                Buka titik di Maps
+                <ArrowSquareOutIcon weight="bold" size={14} aria-hidden="true" />
+              </a>
+            </p>
+          )}
           {order.note && <p className="mt-2 rounded-ctl bg-sunken px-4 py-2.5">Pesan pembeli: {order.note}</p>}
           {order.resi && <p className="mt-2">Resi {order.resi}</p>}
         </section>

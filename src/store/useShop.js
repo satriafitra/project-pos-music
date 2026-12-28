@@ -253,7 +253,14 @@ export const useShop = create(
           no: nextNo(s.orders, 'ON'),
           at: now(),
           customerId: null,
-          address: { name: account.name, phone: account.phone ?? '', street: account.address?.street ?? '', city: account.address?.city ?? '' },
+          address: {
+            name: account.name,
+            phone: account.phone ?? '',
+            street: account.address?.street ?? '',
+            city: account.address?.city ?? '',
+            lat: account.address?.lat ?? null,
+            lng: account.address?.lng ?? null,
+          },
           note: '',
           lines,
           shipping,
@@ -324,7 +331,10 @@ export const useShop = create(
           accounts: swap(s.accounts, {
             ...account,
             phone: account.phone || address.phone,
-            address: address.street || address.city ? { street: address.street, city: address.city } : account.address,
+            address:
+              address.street || address.city
+                ? { street: address.street, city: address.city, lat: address.lat ?? null, lng: address.lng ?? null }
+                : account.address,
           }),
           log: logged(s, 'pesanan', `membuat pesanan ${order.no}${voucher ? ` dengan voucher ${voucher.code}` : ''}`, `/pesanan?no=${order.no}`),
         })

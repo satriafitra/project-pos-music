@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { addHours } from 'date-fns'
 import { QRCodeSVG } from 'qrcode.react'
 import { motion } from 'motion/react'
-import { ArrowLeftIcon, CopyIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, ArrowSquareOutIcon, CopyIcon, MapPinIcon } from '@phosphor-icons/react'
 import { Button, Confirm, Empty, Field } from '../../components/ui'
 import Strings from '../../components/Strings'
 import { OrderTag } from '../../features/orders/OrderBits'
@@ -13,6 +13,7 @@ import CancelDialog from '../../features/orders/CancelDialog'
 import RateItems from '../../features/orders/RateItems'
 import DraftOrder from '../../features/shop/DraftOrder'
 import { formatDate, friendlyDate, rupiah } from '../../lib/format'
+import { formatCoords, hasCoords, mapsUrl } from '../../lib/geo'
 import { buyerCanCancel, freeStock, groupUnits, isDeferredPay, isPickup, statusLabel } from '../../lib/orders'
 import { methodLabel } from '../../lib/pricing'
 import { variantOf } from '../../lib/variants'
@@ -273,6 +274,18 @@ export default function MyOrder() {
                 ? `${settings.storeName}${settings.address ? `, ${settings.address}` : ''}`
                 : `${order.address.street}, ${order.address.city}`}
             </p>
+            {!pickup && hasCoords(order.address) && (
+              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <span className="slim inline-flex items-center gap-1 text-soft">
+                  <MapPinIcon weight="fill" size={15} aria-hidden="true" className="text-rust" />
+                  {formatCoords(order.address.lat, order.address.lng)}
+                </span>
+                <a href={mapsUrl(order.address.lat, order.address.lng)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold underline underline-offset-4">
+                  Buka di Maps
+                  <ArrowSquareOutIcon weight="bold" size={14} aria-hidden="true" />
+                </a>
+              </p>
+            )}
             {order.note && <p className="mt-2 text-soft">Pesan: {order.note}</p>}
             {order.resi && (
               <p className="mt-3 rounded-ctl bg-sunken px-4 py-2.5">

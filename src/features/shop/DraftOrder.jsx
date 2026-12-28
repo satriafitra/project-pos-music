@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowSquareOutIcon, MapPinIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { Button, Field } from '../../components/ui'
 import Money from '../../components/Money'
@@ -8,11 +9,13 @@ import { OrderTag } from '../orders/OrderBits'
 import { PriceRows } from '../orders/OrderSummary'
 import { check, focusFirstError, nameError, phoneError } from '../auth/validate'
 import { rupiah } from '../../lib/format'
+import { formatCoords, hasCoords, mapsUrl } from '../../lib/geo'
 import { codAllowed, isDeferredPay, ONLINE_METHODS, PICKUP_SHIPPING, qrisAllowed, quoteOrder } from '../../lib/orders'
 import { COD_LIMIT, lineTotal } from '../../lib/pricing'
 import { categoryLabel } from '../../data/categories'
 import { useShop } from '../../store/useShop'
 import { useUi } from '../../store/useUi'
+import LocationPicker from './LocationPicker'
 import ProductPhoto from './ProductPhoto'
 import VoucherPicker from './VoucherPicker'
 
@@ -99,12 +102,22 @@ export default function DraftOrder({ order, onPlaced }) {
     patch(next)
   }
   const field = (key) => ({
-    value: form[key],
+    value: form[key] ?? '',
     onChange: (e) => {
       setForm({ ...form, [key]: e.target.value })
       setErrors({ ...errors, [key]: undefined })
     },
   })
+  const applyLocation = ({ lat, lng, street, city }) => {
+    setForm((prev) => ({
+      ...prev,
+      lat,
+      lng,
+      ...(street ? { street } : {}),
+      ...(city ? { city } : {}),
+    }))
+    setErrors((prev) => ({ ...prev, street: undefined, city: undefined }))
+  }
 
   /* Returns the address to deliver to, or null after pointing at what is missing. */
   const saveAddress = () => {
@@ -115,7 +128,13 @@ export default function DraftOrder({ order, onPlaced }) {
       focusFirstError(address.current)
       return null
     }
-    const clean = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()]))
+    const clean = {
+      name: (form.name ?? '').trim(),
+      phone: (form.phone ?? '').trim(),
+      street: (form.street ?? '').trim(),
+      city: (form.city ?? '').trim(),
+      ...(hasCoords(form) ? { lat: form.lat, lng: form.lng } : { lat: null, lng: null }),
+    }
     patch({ address: clean })
     setForm(clean)
     setEditing(false)
@@ -155,6 +174,7 @@ export default function DraftOrder({ order, onPlaced }) {
                   <Field label="Nomor telepon" error={errors.phone}>{(p) => <input {...p} type="tel" className="field" autoComplete="tel" {...field('phone')} />}</Field>
                   {!pickup && (
                     <>
+                      <LocationPicker lat={form.lat} lng={form.lng} onPick={applyLocation} />
                       <Field label="Alamat" error={errors.street}>{(p) => <input {...p} className="field" autoComplete="street-address" maxLength={160} {...field('street')} />}</Field>
                       <Field label="Kota atau kabupaten" error={errors.city}>{(p) => <input {...p} className="field" autoComplete="address-level2" maxLength={60} {...field('city')} />}</Field>
                     </>
@@ -170,6 +190,23 @@ export default function DraftOrder({ order, onPlaced }) {
                   {pickup
                     ? `Ambil langsung di ${settings.storeName}${settings.address ? `, ${settings.address}` : ''}`
                     : `${order.address.street}, ${order.address.city}`}
+                  {!pickup && hasCoords(order.address) && (
+                    <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                      <span className="slim inline-flex items-center gap-1 text-soft">
+                        <MapPinIcon weight="fill" size={15} aria-hidden="true" className="text-rust" />
+                        {formatCoords(order.address.lat, order.address.lng)}
+                      </span>
+                      <a
+                        href={mapsUrl(order.address.lat, order.address.lng)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold underline underline-offset-4"
+                      >
+                        Lihat titik di peta
+                        <ArrowSquareOutIcon weight="bold" size={14} aria-hidden="true" />
+                      </a>
+                    </span>
+                  )}
                 </address>
               )}
             </Panel>
