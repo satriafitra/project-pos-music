@@ -51,95 +51,97 @@ function Details({ product, state, stats, vouchers, reviews }) {
   const otherColor = product.photo && variant?.color && pictured?.color !== variant.color
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_330px] xl:gap-8">
-      <motion.div ref={photo} initial={{ scale: 0.97 }} animate={{ scale: 1 }} transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }} className="group relative lg:sticky lg:top-28 xl:row-span-1">
-        <ProductPhoto key={shown} product={{ ...product, photo: shown }} big alt={`${product.name}${pictured?.color ? `, warna ${pictured.color}` : ''}`} eager sizes="(min-width: 1024px) 480px, 92vw" className="aspect-square w-full rounded-[34px]" />
-        <Sticker value={product.discount} big className="-left-3 -top-5 sm:-left-5" />
-        {otherColor && (
-          <p className="absolute inset-x-3 bottom-3 flex items-center gap-2.5 rounded-ctl bg-panel/95 px-3.5 py-2 text-sm">
-            <span aria-hidden="true" className="size-6 shrink-0 rounded-full border border-edge" style={{ background: variant.hex }} />
-            <span>
-              Pilihan Anda <strong>{variant.color}</strong>. Foto ini menampilkan {pictured?.color ?? 'warna lain'}.
-            </span>
-          </p>
-        )}
-      </motion.div>
-
-      <div className="min-w-0">
-        <p>
-          {product.brand},{' '}
-          <Link to={`/toko?kategori=${product.category}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
-            {categoryLabel(product.category).toLowerCase()}
-          </Link>
-        </p>
-        <h1 className="wide text-[clamp(1.8rem,1.4rem+1.6vw,2.9rem)]">{product.name}</h1>
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>{stats.sold ? `Terjual ${number(stats.sold)}` : 'Belum ada yang terjual'}</span>
-          <a href="#ulasan" className="inline-flex min-h-11 items-center gap-1.5 underline-offset-4 hover:underline">
-            <StarIcon weight="fill" size={19} aria-hidden="true" className="text-amber" />
-            {stats.count ? (
+    <div className="space-y-6 xl:space-y-8">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_330px] xl:gap-8">
+        <motion.div ref={photo} initial={{ scale: 0.97 }} animate={{ scale: 1 }} transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }} className="group relative lg:sticky lg:top-28 lg:row-span-2 xl:row-span-1">
+          <ProductPhoto key={shown} product={{ ...product, photo: shown }} big alt={`${product.name}${pictured?.color ? `, warna ${pictured.color}` : ''}`} eager sizes="(min-width: 1024px) 480px, 92vw" className="aspect-square w-full rounded-[34px]" />
+          <Sticker value={product.discount} big className="-left-3 -top-5 sm:-left-5" />
+          {otherColor && (
+            <p className="absolute inset-x-3 bottom-3 flex items-center gap-2.5 rounded-ctl bg-panel/95 px-3.5 py-2 text-sm">
+              <span aria-hidden="true" className="size-6 shrink-0 rounded-full border border-edge" style={{ background: variant.hex }} />
               <span>
-                <strong>{starText(stats.stars)}</strong> ({stats.count} rating)
+                Pilihan Anda <strong>{variant.color}</strong>. Foto ini menampilkan {pictured?.color ?? 'warna lain'}.
               </span>
-            ) : (
-              'Belum ada ulasan'
-            )}
-          </a>
-        </p>
-        <Money value={price} className="wide mt-2 block text-[clamp(2rem,1.6rem+1.4vw,2.9rem)] text-alert" />
-        {price < list && (
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-soft">
-              <span className="sr-only">Harga sebelum diskon </span>
-              <s>{rupiah(list)}</s>
-            </span>
-            <span className="rounded-full bg-amber px-3 py-0.5 text-sm font-semibold text-coal">Hemat {rupiah(list - price)}</span>
+            </p>
+          )}
+        </motion.div>
+
+        <div className="min-w-0">
+          <p>
+            {product.brand},{' '}
+            <Link to={`/toko?kategori=${product.category}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+              {categoryLabel(product.category).toLowerCase()}
+            </Link>
           </p>
-        )}
-        {product.variants && (
-          <div className="mt-6 border-t border-line pt-5">
-            <VariantPicker variants={product.variants} value={variant} stockOf={stockOf} onChange={(v) => setVariantId(v.id)} />
+          <h1 className="wide text-[clamp(1.8rem,1.4rem+1.6vw,2.9rem)]">{product.name}</h1>
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{stats.sold ? `Terjual ${number(stats.sold)}` : 'Belum ada yang terjual'}</span>
+            <a href="#ulasan" className="inline-flex min-h-11 items-center gap-1.5 underline-offset-4 hover:underline">
+              <StarIcon weight="fill" size={19} aria-hidden="true" className="text-amber" />
+              {stats.count ? (
+                <span>
+                  <strong>{starText(stats.stars)}</strong> ({stats.count} rating)
+                </span>
+              ) : (
+                'Belum ada ulasan'
+              )}
+            </a>
+          </p>
+          <Money value={price} className="wide mt-2 block text-[clamp(2rem,1.6rem+1.4vw,2.9rem)] text-alert" />
+          {price < list && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-soft">
+                <span className="sr-only">Harga sebelum diskon </span>
+                <s>{rupiah(list)}</s>
+              </span>
+              <span className="rounded-full bg-amber px-3 py-0.5 text-sm font-semibold text-coal">Hemat {rupiah(list - price)}</span>
+            </p>
+          )}
+          {product.variants && (
+            <div className="mt-6 border-t border-line pt-5">
+              <VariantPicker variants={product.variants} value={variant} stockOf={stockOf} onChange={(v) => setVariantId(v.id)} />
+            </div>
+          )}
+          <section aria-labelledby="detail" className="mt-7 border-t border-line pt-5 max-xl:hidden">
+            <Info product={product} label={label} />
+          </section>
+        </div>
+
+        <section aria-label="Beli barang ini" className="overflow-hidden rounded-panel bg-panel shadow-soft lg:col-start-2 xl:sticky xl:top-28 xl:col-start-3">
+          <div aria-hidden="true" className="stripes h-3" />
+          <div className="p-5 sm:p-6">
+            <h2 className="wide text-xl">Atur jumlah</h2>
+            {label && <p className="mt-2 border-b border-line pb-3">{label}</p>}
+            {free > 0 ? (
+              <>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <Stepper name={product.name} value={qty} max={free} onChange={setQty} />
+                  <span className={clsx(free <= 2 && 'font-semibold')}>{free <= 2 ? `Tinggal ${free}` : `Stok ${free}`}</span>
+                </div>
+                <div className="mt-4 flex items-baseline justify-between gap-3">
+                  <span className="text-soft">Subtotal</span>
+                  <span className="text-right">
+                    {price < list && <s className="block text-sm text-soft">{rupiah(list * qty)}</s>}
+                    <Money value={price * qty} className="wide text-2xl" />
+                  </span>
+                </div>
+                <div className="mt-4 grid gap-3">
+                  <Button variant="pay" className="min-h-13! text-lg" onClick={() => order([{ productId: product.id, variantId: variant?.id ?? null, qty }])}>
+                    Beli sekarang
+                  </Button>
+                  <Button variant="main" icon={ShoppingBagIcon} className="min-h-13!" onClick={() => add(product, { variant, qty, img: photo.current.querySelector('img') })}>
+                    Masukkan keranjang
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className="mt-3 rounded-ctl bg-sunken px-4 py-3">{product.variants?.some(stockOf) ? 'Varian ini habis. Pilih warna atau versi lain.' : 'Semua unit sudah terjual atau sedang dipegang pembeli lain di toko.'}</p>
+            )}
           </div>
-        )}
-        <section aria-labelledby="detail" className="mt-7 border-t border-line pt-5 max-xl:hidden">
-          <Info product={product} label={label} />
         </section>
       </div>
 
-      <section aria-label="Beli barang ini" className="overflow-hidden rounded-panel bg-panel shadow-soft lg:col-start-2 xl:sticky xl:top-28 xl:col-start-3">
-        <div aria-hidden="true" className="stripes h-3" />
-        <div className="p-5 sm:p-6">
-          <h2 className="wide text-xl">Atur jumlah</h2>
-          {label && <p className="mt-2 border-b border-line pb-3">{label}</p>}
-          {free > 0 ? (
-            <>
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                <Stepper name={product.name} value={qty} max={free} onChange={setQty} />
-                <span className={clsx(free <= 2 && 'font-semibold')}>{free <= 2 ? `Tinggal ${free}` : `Stok ${free}`}</span>
-              </div>
-              <div className="mt-4 flex items-baseline justify-between gap-3">
-                <span className="text-soft">Subtotal</span>
-                <span className="text-right">
-                  {price < list && <s className="block text-sm text-soft">{rupiah(list * qty)}</s>}
-                  <Money value={price * qty} className="wide text-2xl" />
-                </span>
-              </div>
-              <div className="mt-4 grid gap-3">
-                <Button variant="pay" className="min-h-13! text-lg" onClick={() => order([{ productId: product.id, variantId: variant?.id ?? null, qty }])}>
-                  Beli sekarang
-                </Button>
-                <Button variant="main" icon={ShoppingBagIcon} className="min-h-13!" onClick={() => add(product, { variant, qty, img: photo.current.querySelector('img') })}>
-                  Masukkan keranjang
-                </Button>
-              </div>
-            </>
-          ) : (
-            <p className="mt-3 rounded-ctl bg-sunken px-4 py-3">{product.variants?.some(stockOf) ? 'Varian ini habis. Pilih warna atau versi lain.' : 'Semua unit sudah terjual atau sedang dipegang pembeli lain di toko.'}</p>
-          )}
-        </div>
-      </section>
-
-      <div className="min-w-0 space-y-6 lg:col-span-2 xl:col-span-3">
+      <div className="min-w-0 space-y-6">
         <section aria-labelledby="detail-kecil" className={clsx(CARD, 'xl:hidden')}>
           <Info product={product} label={label} id="detail-kecil" />
         </section>
