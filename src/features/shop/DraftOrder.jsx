@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowSquareOutIcon, MapPinIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
-import { Button, Field } from '../../components/ui'
+import { Button, Dialog, Field } from '../../components/ui'
 import Money from '../../components/Money'
 import CancelDialog from '../orders/CancelDialog'
 import { OrderTag } from '../orders/OrderBits'
@@ -11,7 +11,7 @@ import { check, focusFirstError, nameError, phoneError } from '../auth/validate'
 import { rupiah } from '../../lib/format'
 import { formatCoords, hasCoords, mapsUrl } from '../../lib/geo'
 import { codAllowed, isDeferredPay, ONLINE_METHODS, PICKUP_SHIPPING, qrisAllowed, quoteOrder } from '../../lib/orders'
-import { COD_LIMIT, lineTotal } from '../../lib/pricing'
+import { COD_LIMIT, lineTotal, methodLabel } from '../../lib/pricing'
 import { categoryLabel } from '../../data/categories'
 import { useShop } from '../../store/useShop'
 import { useUi } from '../../store/useUi'
@@ -73,6 +73,7 @@ export default function DraftOrder({ order, onPlaced }) {
   const [errors, setErrors] = useState({})
   const [failed, setFailed] = useState('')
   const [cancelling, setCancelling] = useState(false)
+  const [confirmStep, setConfirmStep] = useState(0)
   const address = useRef(null)
 
   const codLimit = settings.codLimit ?? COD_LIMIT
@@ -141,7 +142,13 @@ export default function DraftOrder({ order, onPlaced }) {
     return clean
   }
 
+  const askPlace = () => {
+    if (!saveAddress()) return
+    setConfirmStep(1)
+  }
+
   const place = () => {
+    setConfirmStep(0)
     if (!saveAddress()) return
     if (payment !== order.payment) patch({ payment })
     const result = placeOrder(order.id, totals.total)
@@ -335,7 +342,7 @@ export default function DraftOrder({ order, onPlaced }) {
               </p>
             )}
             <div className="mt-5 grid gap-3">
-              <Button variant="pay" className="min-h-14! text-lg" disabled={quote.problems.length > 0} onClick={place}>
+              <Button variant="pay" className="min-h-14! text-lg" disabled={quote.problems.length > 0} onClick={askPlace}>
                 Pesan sekarang
               </Button>
               <Button variant="warn" className="min-h-13!" onClick={() => setCancelling(true)}>
@@ -350,6 +357,66 @@ export default function DraftOrder({ order, onPlaced }) {
           </div>
         </section>
       </div>
+      {confirmStep > 0 && (
+        <Dialog
+          title={confirmStep === 1 ? 'Apakah Anda yakin memesan ini?' : 'Konfirmasi terakhir'}
+          width={460}
+          onClose={() => setConfirmStep(0)}
+          footer={(close) => (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button onClick={close}>{confirmStep === 1 ? 'Cek lagi' : 'Batal'}</Button>
+              {confirmStep === 1 ? (
+                <Button variant="main" onClick={() => setConfirmStep(2)}>
+                  Ya, lanjutkan
+                </Button>
+              ) : (
+                <Button
+                  variant="pay"
+                  onClick={() => {
+                    close()
+                    place()
+                  }}
+                >
+                  Ya, pesan sekarang
+                </Button>
+              )}
+            </div>
+          )}
+        >
+          {confirmStep === 1 ? (
+            <div className="space-y-3">
+              <p className="text-soft">Periksa ringkasan pesanan Anda dulu sebelum dikirim ke toko:</p>
+              <dl className="space-y-1.5 rounded-ctl bg-sunken px-4 py-3 text-sm [&>div]:flex [&>div]:justify-between [&>div]:gap-3">
+                <div>
+                  <dt className="text-soft">Jumlah barang</dt>
+                  <dd className="font-semibold">{totals.count} barang</dd>
+                </div>
+                <div>
+                  <dt className="text-soft">Pengiriman</dt>
+                  <dd className="font-semibold">{quote.shipping.label}</dd>
+                </div>
+                <div>
+                  <dt className="text-soft">Pembayaran</dt>
+                  <dd className="font-semibold">{methodLabel(payment)}</dd>
+                </div>
+                <div>
+                  <dt className="text-soft">Total</dt>
+                  <dd className="wide text-base">{rupiah(totals.total)}</dd>
+                </div>
+              </dl>
+              <p className="text-xs text-soft">Langkah 1 dari 2 untuk mencegah pemesanan yang tidak disengaja.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p>
+                Anda benar-benar yakin ingin mengirim pesanan <strong>{order.no}</strong> dengan total <strong>{rupiah(totals.total)}</strong> ke toko?
+              </p>
+              <p className="text-sm text-soft">Setelah tombol ini ditekan, stok barang langsung dikunci dan kasir akan menerima pesanan Anda.</p>
+              <p className="text-xs text-soft">Langkah 2 dari 2 (konfirmasi akhir).</p>
+            </div>
+          )}
+        </Dialog>
+      )}
       {cancelling && <CancelDialog order={order} by="pembeli" onClose={() => setCancelling(false)} />}
     </>
   )
